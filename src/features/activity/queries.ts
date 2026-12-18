@@ -35,7 +35,10 @@ export type ActivityFeedItem = {
     | 'activity_event'
     | 'work_journal'
     | 'personal_note'
-    | 'knowledge_article';
+    | 'knowledge_article'
+    | 'learning_record'
+    | 'team_session'
+    | 'session_topic_suggestion';
   entityId: string;
   summary: string;
   metadata: Record<string, Json | undefined>;
@@ -69,6 +72,15 @@ function computeEntityHref(
   }
   if (entityType === 'work_journal') {
     return `/journal?scope=team`;
+  }
+  if (entityType === 'learning_record') {
+    return `/learning`;
+  }
+  if (entityType === 'team_session') {
+    return `/sessions/${entityId}`;
+  }
+  if (entityType === 'session_topic_suggestion') {
+    return `/sessions?tab=suggestions`;
   }
   if (projectId && entityType === 'task') {
     return `/projects/${projectId}?tab=tasks&task=${entityId}`;

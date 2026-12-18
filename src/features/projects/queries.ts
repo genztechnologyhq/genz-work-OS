@@ -63,7 +63,8 @@ export type AttachmentItem = {
     | 'task_evidence'
     | 'work_journal'
     | 'personal_note'
-    | 'knowledge_article';
+    | 'knowledge_article'
+    | 'team_session';
   entityId: string;
   kind: 'file' | 'link';
   title: string;

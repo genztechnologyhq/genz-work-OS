@@ -18,6 +18,15 @@ export type JournalEntryType = Database['public']['Enums']['journal_entry_type']
 export type NoteType = Database['public']['Enums']['note_type'];
 export type KnowledgeCategory = Database['public']['Enums']['knowledge_category'];
 export type ArticleStatus = Database['public']['Enums']['article_status'];
+export type GoalType = Database['public']['Enums']['goal_type'];
+export type GoalStatus = Database['public']['Enums']['goal_status'];
+export type LearningRecordType = Database['public']['Enums']['learning_record_type'];
+export type ReflectionVisibility = Database['public']['Enums']['reflection_visibility'];
+export type SessionKind = Database['public']['Enums']['session_kind'];
+export type SessionStatus = Database['public']['Enums']['session_status'];
+export type AttendanceStatus = Database['public']['Enums']['attendance_status'];
+export type SuggestionType = Database['public']['Enums']['suggestion_type'];
+export type SuggestionStatus = Database['public']['Enums']['suggestion_status'];
 
 export const ORG_ROLES: readonly OrgRole[] = [
   'founder_admin',
@@ -141,7 +150,82 @@ export const ACTIVITY_EVENT_LABELS: Record<ActivityEventType, string> = {
   'journal.published': 'Journal shared',
   'knowledge.published': 'Article published',
   'documentation.uploaded': 'Doc uploaded',
+  'learning.shared': 'Learning shared',
+  'session.outcomes_published': 'Session outcomes',
 };
+
+export const GOAL_TYPES: readonly GoalType[] = ['learning', 'growth', 'delivery'] as const;
+export const GOAL_TYPE_LABELS: Record<GoalType, string> = {
+  learning: 'Learning',
+  growth: 'Growth',
+  delivery: 'Delivery',
+};
+export const GOAL_STATUS_LABELS: Record<GoalStatus, string> = {
+  active: 'Active',
+  completed: 'Completed',
+  paused: 'Paused',
+};
+
+export const LEARNING_RECORD_TYPES: readonly LearningRecordType[] = [
+  'article',
+  'course',
+  'video',
+  'experiment',
+  'book',
+  'project_lesson',
+  'workshop',
+] as const;
+export const LEARNING_RECORD_TYPE_LABELS: Record<LearningRecordType, string> = {
+  article: 'Article',
+  course: 'Course',
+  video: 'Video / Talk',
+  experiment: 'Experiment',
+  book: 'Book',
+  project_lesson: 'Project Lesson',
+  workshop: 'Workshop',
+};
+
+export const SESSION_KINDS: readonly SessionKind[] = [
+  'friday_sharing',
+  'team_meeting',
+  'client_sync',
+  'planning',
+  'retrospective',
+] as const;
+export const SESSION_KIND_LABELS: Record<SessionKind, string> = {
+  friday_sharing: 'Friday Knowledge Sharing',
+  team_meeting: 'Team Meeting',
+  client_sync: 'Client Sync',
+  planning: 'Planning',
+  retrospective: 'Retrospective',
+};
+export const SESSION_STATUS_LABELS: Record<SessionStatus, string> = {
+  scheduled: 'Scheduled',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+};
+export const ATTENDANCE_STATUS_LABELS: Record<AttendanceStatus, string> = {
+  invited: 'Invited',
+  attending: 'Attending',
+  present: 'Present',
+  absent: 'Absent',
+  excused: 'Excused',
+};
+export const SUGGESTION_STATUS_LABELS: Record<SuggestionStatus, string> = {
+  proposed: 'Proposed',
+  planned: 'Planned',
+  scheduled: 'Scheduled',
+  declined: 'Declined',
+};
+
+export function canManageSessions(actor: RoleActor | null | undefined): boolean {
+  return (
+    isActive(actor) &&
+    (actor.role === 'founder_admin' ||
+      actor.role === 'product_manager' ||
+      actor.role === 'project_lead')
+  );
+}
 
 export const JOURNAL_ENTRY_TYPES: readonly JournalEntryType[] = [
   'task_work',

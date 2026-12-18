@@ -7,11 +7,13 @@ import {
   ArrowUpRight,
   BookOpen,
   CalendarClock,
+  CalendarDays,
   CheckCircle2,
   Eye,
   FileUp,
   Flag,
   FolderPlus,
+  GraduationCap,
   Loader2,
   MessageSquare,
   NotebookPen,
@@ -85,6 +87,10 @@ function eventIcon(type: ActivityEventType) {
       return BookOpen;
     case 'documentation.uploaded':
       return FileUp;
+    case 'learning.shared':
+      return GraduationCap;
+    case 'session.outcomes_published':
+      return CalendarDays;
     default:
       return Activity;
   }
@@ -100,9 +106,11 @@ function eventAccent(type: ActivityEventType): string {
     case 'project.created':
     case 'project.status_changed':
     case 'knowledge.published':
+    case 'learning.shared':
       return 'bg-brand-soft text-blue-700 border-blue-200 dark:text-blue-300 dark:border-blue-900';
     case 'journal.published':
     case 'documentation.uploaded':
+    case 'session.outcomes_published':
       return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900';
     default:
       return 'bg-muted text-muted-foreground border-border';

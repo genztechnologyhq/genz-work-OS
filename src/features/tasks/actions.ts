@@ -393,6 +393,8 @@ export async function createCommentAction(
 
   revalidatePath('/activity');
   revalidatePath('/projects', 'layout');
+  revalidatePath('/knowledge', 'layout');
+  revalidatePath('/sessions', 'layout');
   revalidatePath('/overview');
   return ok({ id: data.id });
 }
@@ -409,5 +411,7 @@ export async function deleteCommentAction(
   if (error) return mapPostgresError(error);
   revalidatePath('/activity');
   revalidatePath('/projects', 'layout');
+  revalidatePath('/knowledge', 'layout');
+  revalidatePath('/sessions', 'layout');
   return ok({ deleted: true });
 }

@@ -1,7 +1,21 @@
 # GenZ Work OS — Phased Implementation Plan
 
-> **Current Status:** **Phases 1 (Foundation), 2 (Core Work Management), and 3 (Documentation) implemented** (awaiting review, `.env.local` setup, and approval before Phase 4).  
+> **Current Status:** **Phases 1 (Foundation), 2 (Core Work Management), 3 (Documentation), and 4 (Learning, Development & Sessions) implemented** (awaiting review and approval before Phase 5: Performance & Growth).  
 > **Phase 1 defaults applied:** `npm` (local `pnpm` corepack cache broken), `Africa/Addis_Ababa` org timezone, Monday week start, `3` weekly meetings target, `15:00` Friday session default time, Email + Password closed invite-only Auth (`enable_signup = false`), copyable one-time invite links until SMTP/Resend is configured.
+
+### Phase 4 Implementation Notes (2026-12-19)
+
+- **Migrations created:**
+  - `supabase/migrations/202612190010_phase4_enums.sql` (`goal_type`, `goal_status`, `learning_record_type`, `reflection_visibility`, `session_kind`, `session_status`, `attendance_status`, `suggestion_type`, `suggestion_status`; `activity_event_type` += `learning.shared`, `session.outcomes_published`; `entity_type` += `learning_record`, `team_session`, `session_topic_suggestion`)
+  - `supabase/migrations/202612190011_learning_and_sessions_schema.sql` (`member_goals`, `learning_records`, `weekly_reflections`, `mentorship_records`, `team_sessions`, `session_attendees`, `session_topic_suggestions`; expanded `attachments`, `comments`, `reactions` CHECK constraints; publish-once triggers for `learning.shared`, `session.outcomes_published`, and extended `documentation.uploaded` for `team_session`)
+  - `supabase/migrations/202612190012_phase4_rls_and_storage.sql` (extended `can_view_entity()`/`can_contribute_to_entity()`, `ENABLE` + `FORCE RLS` on all 7 Phase 4 tables, strict mentor/mentee/`founder_admin` RLS on `mentorship_records`, `workspace-files` extended for `team_session` materials)
+  - `supabase/tests/04_learning_rls.sql` (verified on ephemeral `postgres:17` Docker container across all 6 assertion groups)
+- **Live UX delivered:**
+  - Unified Personal Goals (`/my/goals`): `learning`, `growth`, and `delivery` goals linked to skills or performance dimensions with manager-visibility toggle (`member_goals.review_id` deferred cleanly to Phase 5).
+  - Learning & Development (`/learning`): shared/private learning records, weekly reflections (`private` / `managers` / `team`), scoped mentorship notes, and management-only skills catalog quick-add.
+  - Meetings & Friday Knowledge-Sharing Sessions (`/sessions`, `/sessions/[sessionId]`): weekly meeting cadence counter (`X / weekly_meeting_target`), Upcoming / Archive / Topics & Guests tabs, attendance roster + self-RSVP + Invite All, TipTap session notes, presentation materials (`AttachmentsPanel` on `team_session`), discussion comments, publish-once learning outcomes, and topic/external-guest suggestions with upvotes & management conversion to scheduled Friday sessions.
+  - **Security projection:** `guest_contact` on `session_topic_suggestions` is masked to `null` in `listTopicSuggestions()` unless the caller is the suggester or `founder_admin` / `product_manager`.
+  - `/activity` updated with icons/links for `learning.shared` and `session.outcomes_published`; `/overview` updated with weekly rhythm, next Friday session, recent shared learning, and member active goals.
 
 ### Phase 3 Implementation Notes (2026-12-19)
 
@@ -194,7 +208,7 @@ Every phase ends with a **working, tested vertical slice** pushed via PR (Tier 1
 | Risk | Mitigation |
 | :--- | :--- |
 | **Team skips daily journal because it feels like admin work** | Keep Quick Entry (`Cmd+J`) ultra-fast with only 1 required field (`worked_on`), smart project defaults, optional fields collapsed/lightweight, and founder modeling the habit daily. |
-| **Activity Feed becomes noisy and ignored** | Strict trigger allowlist (15 event types), 15–30 min cooldown dedupe, no metadata-edit events, no draft events. |
+| **Activity Feed becomes noisy and ignored** | Strict trigger allowlist (17 event types through Phase 4), 10–30 min cooldown dedupe, no metadata-edit events, no draft events. |
 | **Complex RLS bugs leaking private notes or restricted client projects** | Default-deny `FORCE RLS` + dedicated pgTAP negative tests written **inside the same phase** as each table (never postponed to Phase 6). |
 | **Scope creep into GitHub sync, Slack bots, or time tracking** | Re-check every feature request against the 8 Product Philosophy principles and Non-Goals list; ship Phase 1–3 to the real team before polishing Phase 5–6. |
 | **Broken local `pnpm` corepack cache** | Default to `npm` (verified working locally on Node 22) or repair corepack prior to `T1.1`. |

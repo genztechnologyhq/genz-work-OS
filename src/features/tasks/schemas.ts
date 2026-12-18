@@ -73,7 +73,14 @@ export const moveTaskSchema = z.object({
 });
 
 export const createCommentSchema = z.object({
-  entityType: z.enum(['task', 'milestone', 'activity_event', 'knowledge_article', 'work_journal']),
+  entityType: z.enum([
+    'task',
+    'milestone',
+    'activity_event',
+    'knowledge_article',
+    'work_journal',
+    'team_session',
+  ]),
   entityId: z.uuid(),
   parentCommentId: z.uuid().optional(),
   body: z.string().trim().min(1, 'Write a comment before posting.').max(2000),

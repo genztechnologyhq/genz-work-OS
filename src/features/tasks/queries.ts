@@ -34,7 +34,8 @@ export type TaskListItem = {
 
 export type CommentItem = {
   id: string;
-  entityType: 'task' | 'milestone' | 'activity_event' | 'knowledge_article' | 'work_journal';
+  entityType:
+    'task' | 'milestone' | 'activity_event' | 'knowledge_article' | 'work_journal' | 'team_session';
   entityId: string;
   parentCommentId: string | null;
   authorId: string;

@@ -7,8 +7,11 @@ import {
   CalendarClock,
   CheckCircle2,
   FolderKanban,
+  GraduationCap,
   ListTodo,
   Plus,
+  Sparkles,
+  Target,
   Users,
 } from 'lucide-react';
 
@@ -30,9 +33,20 @@ import {
   type DashboardTaskSnapshot,
 } from '@/features/dashboard/queries';
 import { getJournalOverviewStats } from '@/features/journal/queries';
-import { canAccessManagementOverview, canCreateProject } from '@/lib/auth/permissions';
+import { getOverviewLearningAndCadence } from '@/features/sessions/queries';
+import {
+  GOAL_TYPE_LABELS,
+  LEARNING_RECORD_TYPE_LABELS,
+  canAccessManagementOverview,
+  canCreateProject,
+} from '@/lib/auth/permissions';
 import { requireActiveMember } from '@/lib/auth/session';
-import { formatDateOnly, getTodayIsoDateInOrgZone, isOverdueDate } from '@/lib/dates';
+import {
+  formatDateOnly,
+  formatDateTimeInOrgZone,
+  getTodayIsoDateInOrgZone,
+  isOverdueDate,
+} from '@/lib/dates';
 
 export const metadata: Metadata = {
   title: 'Overview',
@@ -108,9 +122,15 @@ export default async function OverviewPage() {
   const todayIso = getTodayIsoDateInOrgZone(ctx.organization.timezone);
 
   if (isMgmt) {
-    const [data, journalStats] = await Promise.all([
+    const [data, journalStats, rhythm] = await Promise.all([
       getManagementDashboardData(ctx.organization.id, ctx.userId, ctx.organization.timezone),
       getJournalOverviewStats(ctx.organization.id, ctx.userId, todayIso, true),
+      getOverviewLearningAndCadence(
+        ctx.organization.id,
+        ctx.userId,
+        ctx.organization.timezone,
+        ctx.organization.weekly_meeting_target,
+      ),
     ]);
 
     const kpis = [
@@ -357,6 +377,88 @@ export default async function OverviewPage() {
 
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle>Weekly rhythm &amp; learning</CardTitle>
+                  <CardDescription>Meetings, Friday sharing, and team learning.</CardDescription>
+                </div>
+                <Button variant="ghost" size="sm" asChild>
+                  <Link href="/sessions">Sessions</Link>
+                </Button>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-center justify-between rounded-lg border p-3">
+                  <span className="text-muted-foreground text-xs">Meetings this week</span>
+                  <span className="text-sm font-semibold tabular-nums">
+                    {rhythm.weeklyMeetingsCount} / {rhythm.weeklyMeetingTarget}
+                  </span>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="text-muted-foreground flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase">
+                    <Sparkles className="size-3" />
+                    Next Friday session
+                  </div>
+                  {rhythm.nextFridaySession ? (
+                    <Link
+                      href={`/sessions/${rhythm.nextFridaySession.id}`}
+                      className="hover:bg-muted/40 block rounded-lg border p-2.5 transition-colors"
+                    >
+                      <div className="truncate text-xs font-medium">
+                        {rhythm.nextFridaySession.title}
+                      </div>
+                      <div className="text-muted-foreground mt-0.5 text-[11px] tabular-nums">
+                        {formatDateTimeInOrgZone(
+                          rhythm.nextFridaySession.scheduledAt,
+                          ctx.organization.timezone,
+                        )}
+                        {rhythm.nextFridaySession.presenterName
+                          ? ` · ${rhythm.nextFridaySession.presenterName}`
+                          : ''}
+                      </div>
+                    </Link>
+                  ) : (
+                    <p className="text-muted-foreground text-xs">
+                      No Friday sharing session scheduled yet.
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-2 border-t pt-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase">
+                      <GraduationCap className="size-3" />
+                      Recent learning
+                    </span>
+                    <Link href="/learning" className="text-brand text-[11px] hover:underline">
+                      View all
+                    </Link>
+                  </div>
+                  {rhythm.recentSharedLearning.length === 0 ? (
+                    <p className="text-muted-foreground text-xs">No shared learning records yet.</p>
+                  ) : (
+                    <ul className="space-y-1.5">
+                      {rhythm.recentSharedLearning.map((l) => (
+                        <li key={l.id} className="text-xs">
+                          <Link
+                            href="/learning"
+                            className="hover:text-brand font-medium transition-colors"
+                          >
+                            {l.title}
+                          </Link>
+                          <div className="text-muted-foreground text-[11px]">
+                            {l.authorName} · {LEARNING_RECORD_TYPE_LABELS[l.recordType]} ·{' '}
+                            {formatDateOnly(l.learnedOn, 'MMM d')}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle>Upcoming deadlines</CardTitle>
                 <CalendarClock className="text-muted-foreground size-4" />
               </CardHeader>
@@ -407,9 +509,15 @@ export default async function OverviewPage() {
   }
 
   // Team Member Dashboard
-  const [data, journalStats] = await Promise.all([
+  const [data, journalStats, rhythm] = await Promise.all([
     getMemberDashboardData(ctx.organization.id, ctx.userId, ctx.organization.timezone),
     getJournalOverviewStats(ctx.organization.id, ctx.userId, todayIso, false),
+    getOverviewLearningAndCadence(
+      ctx.organization.id,
+      ctx.userId,
+      ctx.organization.timezone,
+      ctx.organization.weekly_meeting_target,
+    ),
   ]);
 
   return (
@@ -535,6 +643,103 @@ export default async function OverviewPage() {
                   );
                 })
               )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle>Goals &amp; Friday session</CardTitle>
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/my/goals">Goals</Link>
+              </Button>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-1.5">
+                <div className="text-muted-foreground flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase">
+                  <Sparkles className="size-3" />
+                  Next Friday session
+                </div>
+                {rhythm.nextFridaySession ? (
+                  <Link
+                    href={`/sessions/${rhythm.nextFridaySession.id}`}
+                    className="hover:bg-muted/40 block rounded-lg border p-2.5 transition-colors"
+                  >
+                    <div className="truncate text-xs font-medium">
+                      {rhythm.nextFridaySession.title}
+                    </div>
+                    <div className="text-muted-foreground mt-0.5 text-[11px] tabular-nums">
+                      {formatDateTimeInOrgZone(
+                        rhythm.nextFridaySession.scheduledAt,
+                        ctx.organization.timezone,
+                      )}
+                    </div>
+                  </Link>
+                ) : (
+                  <Link
+                    href="/sessions?tab=suggestions"
+                    className="text-brand inline-block text-xs hover:underline"
+                  >
+                    Suggest a topic or guest speaker →
+                  </Link>
+                )}
+              </div>
+
+              <div className="space-y-2 border-t pt-3">
+                <div className="text-muted-foreground flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase">
+                  <Target className="size-3" />
+                  My active goals ({rhythm.myActiveGoals.length})
+                </div>
+                {rhythm.myActiveGoals.length === 0 ? (
+                  <p className="text-muted-foreground text-xs">
+                    Set a learning, growth, or delivery goal to track progress.
+                  </p>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {rhythm.myActiveGoals.map((g) => (
+                      <li key={g.id} className="flex items-center justify-between gap-2 text-xs">
+                        <Link
+                          href="/my/goals"
+                          className="hover:text-brand truncate font-medium transition-colors"
+                        >
+                          {g.title}
+                        </Link>
+                        <span className="text-muted-foreground shrink-0 text-[10px]">
+                          {GOAL_TYPE_LABELS[g.goalType]}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div className="space-y-2 border-t pt-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase">
+                    <GraduationCap className="size-3" />
+                    Shared learning
+                  </span>
+                  <Link href="/learning" className="text-brand text-[11px] hover:underline">
+                    Open
+                  </Link>
+                </div>
+                {rhythm.recentSharedLearning.length === 0 ? (
+                  <p className="text-muted-foreground text-xs">No shared learning records yet.</p>
+                ) : (
+                  <ul className="space-y-1">
+                    {rhythm.recentSharedLearning.slice(0, 3).map((l) => (
+                      <li key={l.id} className="truncate text-xs">
+                        <Link
+                          href="/learning"
+                          className="hover:text-brand font-medium transition-colors"
+                        >
+                          {l.title}
+                        </Link>{' '}
+                        <span className="text-muted-foreground text-[11px]">· {l.authorName}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </CardContent>
           </Card>
 

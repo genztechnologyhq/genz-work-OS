@@ -1,8 +1,9 @@
 # GenZ Work OS — Database Schema & Relationships
 
 > **Database Engine:** PostgreSQL (Supabase)  
-> **Document Status:** Phase 1 (`0001–0003`), Phase 2 (`0004–0006`), & Phase 3 (`0007–0009`) migrations implemented; Phases 4–6 remain planned.  
-> **Phase 3 notes:** `work_journals`, `personal_notes` (owner-only RLS), and `knowledge_articles` implemented with private `private-files` bucket (`work_journal`, `personal_note`) and `workspace-files` extended for `knowledge_article`. Enum additions live in `0007_phase3_enums.sql` so Postgres commits new enum values before constraints/triggers reference them.
+> **Document Status:** Phase 1 (`0001–0003`), Phase 2 (`0004–0006`), Phase 3 (`0007–0009`), & Phase 4 (`0010–0012`) migrations implemented (**29 tables** live with `FORCE RLS`); Phases 5–6 remain planned.  
+> **Phase 3 notes:** `work_journals`, `personal_notes` (owner-only RLS), and `knowledge_articles` implemented with private `private-files` bucket (`work_journal`, `personal_note`) and `workspace-files` extended for `knowledge_article`. Enum additions live in `0007_phase3_enums.sql` so Postgres commits new enum values before constraints/triggers reference them.  
+> **Phase 4 notes:** `member_goals` (`review_id` FK deferred to Phase 5 when `performance_reviews` is added), `learning_records`, `weekly_reflections`, `mentorship_records` (strictly mentor, mentee, and `founder_admin`), `team_sessions`, `session_attendees`, and `session_topic_suggestions` (`guest_contact` server-projected to suggester / `founder_admin` / `product_manager` only). `workspace-files` storage policies and `documentation.uploaded` trigger extended for `team_session`. Enum additions live in `0010_phase4_enums.sql`.
 
 ---
 

@@ -417,6 +417,7 @@ export async function uploadEntityFileAction(
     'work_journal',
     'personal_note',
     'knowledge_article',
+    'team_session',
   ]);
 
   if (
@@ -435,7 +436,8 @@ export async function uploadEntityFileAction(
     | 'task_evidence'
     | 'work_journal'
     | 'personal_note'
-    | 'knowledge_article';
+    | 'knowledge_article'
+    | 'team_session';
 
   if (!(file instanceof File)) {
     return fail('VALIDATION', 'Choose a file to upload.');
@@ -499,6 +501,7 @@ export async function uploadEntityFileAction(
   revalidatePath('/journal');
   revalidatePath('/knowledge', 'layout');
   revalidatePath('/my/notes');
+  revalidatePath('/sessions', 'layout');
   return ok({ id: attachment.id, title: attachment.title });
 }
 

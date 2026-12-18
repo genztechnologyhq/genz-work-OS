@@ -30,15 +30,15 @@ export const WORKSPACE_NAV_ITEMS: readonly NavItem[] = [
   { label: 'Activity Feed', href: '/activity', icon: Activity },
   { label: 'Work Journal', href: '/journal', icon: NotebookPen },
   { label: 'Knowledge Hub', href: '/knowledge', icon: BookOpen },
-  { label: 'Learning & Dev', href: '/learning', icon: GraduationCap, phaseBadge: 'P4' },
-  { label: 'Meetings & Sessions', href: '/sessions', icon: CalendarDays, phaseBadge: 'P4' },
+  { label: 'Learning & Dev', href: '/learning', icon: GraduationCap },
+  { label: 'Meetings & Sessions', href: '/sessions', icon: CalendarDays },
   { label: 'Team', href: '/team', icon: Users },
   { label: 'Performance', href: '/performance', icon: TrendingUp, phaseBadge: 'P5' },
 ] as const;
 
 export const PERSONAL_NAV_ITEMS: readonly NavItem[] = [
   { label: 'My Profile', href: '/my/profile', icon: UserCircle },
-  { label: 'My Goals', href: '/my/goals', icon: Target, phaseBadge: 'P4' },
+  { label: 'My Goals', href: '/my/goals', icon: Target },
   { label: 'My Private Notes', href: '/my/notes', icon: StickyNote },
 ] as const;
 

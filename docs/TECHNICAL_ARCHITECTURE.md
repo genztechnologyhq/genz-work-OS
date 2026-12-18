@@ -1,7 +1,7 @@
 # GenZ Work OS — Technical Architecture
 
 > **Organization:** GenZ Technology (`genztechnologyhq`)  
-> **Document Status:** Draft for Founder Approval (Planning Phase — No Implementation Started)
+> **Document Status:** Updated through Phase 4 (Learning, Development & Sessions) — Phases 1–4 implemented; Phases 5–6 remain planned.
 
 ---
 
@@ -262,6 +262,8 @@ Why triggers? Because lifecycle events should be guaranteed regardless of which 
 - `activity_events.metadata` (`jsonb`) stores a lightweight immutable snapshot (e.g., `{ "task_key": "AGX-14", "title": "Add OTP rate limiter", "project_code": "AGX", "from_status": "in_progress", "to_status": "completed", "excerpt": "..." }`). This avoids expensive multi-table polymorphic joins at feed read time.
 - **Realtime subscription:** Client listens to `INSERT` on `public.activity_events` via Supabase Realtime. Supabase evaluates the `SELECT` RLS policy on `activity_events` before broadcasting to each socket. New events accumulate in a small buffer pill (`"3 new updates — Show"`) rather than auto-shifting scroll position.
 - **Important nuance:** `activity_events` stores `project_id` and `visibility` directly so the RLS policy stays fast (`O(1)` membership lookup) and never leaks restricted client project events. If a project's visibility changes from `org` → `restricted`, a trigger also updates `activity_events.visibility = 'project_members'` for that `project_id`!
+- **Phase 4 additions (17 enum values live):** `learning.shared` (fired once when `learning_records.is_shared` transitions to `true`) and `session.outcomes_published` (fired once when `team_sessions.outcomes_published_at` transitions `NULL → non-NULL`); `documentation.uploaded` also fires for files attached to `team_session`. Timezone-aware meeting scheduling converts org-local dates/times to UTC via `date-fns-tz` `fromZonedTime`.
+- **Guest contact privacy boundary:** `session_topic_suggestions` allows active org members to browse and upvote suggestions via RLS, while `listTopicSuggestions()` in `src/features/sessions/queries.ts` projects `guest_contact` to `null` for anyone other than `suggested_by`, `founder_admin`, or `product_manager`.
 
 ---
 

@@ -866,6 +866,290 @@ export type Database = {
         };
         Relationships: [];
       };
+      member_goals: {
+        Row: {
+          id: string;
+          org_id: string;
+          user_id: string;
+          created_by: string;
+          goal_type: Database['public']['Enums']['goal_type'];
+          title: string;
+          description: string | null;
+          skill_id: string | null;
+          dimension_key: string | null;
+          target_date: string | null;
+          status: Database['public']['Enums']['goal_status'];
+          progress_note: string | null;
+          is_visible_to_managers: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          user_id: string;
+          created_by: string;
+          goal_type?: Database['public']['Enums']['goal_type'];
+          title: string;
+          description?: string | null;
+          skill_id?: string | null;
+          dimension_key?: string | null;
+          target_date?: string | null;
+          status?: Database['public']['Enums']['goal_status'];
+          progress_note?: string | null;
+          is_visible_to_managers?: boolean;
+        };
+        Update: {
+          goal_type?: Database['public']['Enums']['goal_type'];
+          title?: string;
+          description?: string | null;
+          skill_id?: string | null;
+          dimension_key?: string | null;
+          target_date?: string | null;
+          status?: Database['public']['Enums']['goal_status'];
+          progress_note?: string | null;
+          is_visible_to_managers?: boolean;
+        };
+        Relationships: [];
+      };
+      learning_records: {
+        Row: {
+          id: string;
+          org_id: string;
+          user_id: string;
+          title: string;
+          record_type: Database['public']['Enums']['learning_record_type'];
+          summary: string;
+          key_takeaways: string | null;
+          resource_url: string | null;
+          project_id: string | null;
+          goal_id: string | null;
+          skill_tags: string[];
+          is_shared: boolean;
+          shared_at: string | null;
+          learned_on: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          user_id: string;
+          title: string;
+          record_type?: Database['public']['Enums']['learning_record_type'];
+          summary: string;
+          key_takeaways?: string | null;
+          resource_url?: string | null;
+          project_id?: string | null;
+          goal_id?: string | null;
+          skill_tags?: string[];
+          is_shared?: boolean;
+          learned_on?: string;
+        };
+        Update: {
+          title?: string;
+          record_type?: Database['public']['Enums']['learning_record_type'];
+          summary?: string;
+          key_takeaways?: string | null;
+          resource_url?: string | null;
+          project_id?: string | null;
+          goal_id?: string | null;
+          skill_tags?: string[];
+          is_shared?: boolean;
+          learned_on?: string;
+        };
+        Relationships: [];
+      };
+      weekly_reflections: {
+        Row: {
+          id: string;
+          org_id: string;
+          user_id: string;
+          week_start_date: string;
+          wins: string | null;
+          challenges: string | null;
+          key_learnings: string | null;
+          next_week_focus: string | null;
+          visibility: Database['public']['Enums']['reflection_visibility'];
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          user_id: string;
+          week_start_date: string;
+          wins?: string | null;
+          challenges?: string | null;
+          key_learnings?: string | null;
+          next_week_focus?: string | null;
+          visibility?: Database['public']['Enums']['reflection_visibility'];
+        };
+        Update: {
+          wins?: string | null;
+          challenges?: string | null;
+          key_learnings?: string | null;
+          next_week_focus?: string | null;
+          visibility?: Database['public']['Enums']['reflection_visibility'];
+        };
+        Relationships: [];
+      };
+      mentorship_records: {
+        Row: {
+          id: string;
+          org_id: string;
+          mentor_id: string;
+          mentee_id: string;
+          session_date: string;
+          topics: string;
+          feedback_summary: string | null;
+          action_items: string | null;
+          next_check_in: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          mentor_id: string;
+          mentee_id: string;
+          session_date?: string;
+          topics: string;
+          feedback_summary?: string | null;
+          action_items?: string | null;
+          next_check_in?: string | null;
+        };
+        Update: {
+          session_date?: string;
+          topics?: string;
+          feedback_summary?: string | null;
+          action_items?: string | null;
+          next_check_in?: string | null;
+        };
+        Relationships: [];
+      };
+      team_sessions: {
+        Row: {
+          id: string;
+          org_id: string;
+          title: string;
+          session_kind: Database['public']['Enums']['session_kind'];
+          status: Database['public']['Enums']['session_status'];
+          scheduled_at: string;
+          duration_minutes: number;
+          location_or_link: string | null;
+          project_id: string | null;
+          presenter_id: string | null;
+          host_id: string;
+          topic_summary: string | null;
+          agenda: string | null;
+          notes: Json;
+          search_text: string;
+          learning_outcomes: string | null;
+          outcomes_published_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          title: string;
+          session_kind?: Database['public']['Enums']['session_kind'];
+          status?: Database['public']['Enums']['session_status'];
+          scheduled_at: string;
+          duration_minutes?: number;
+          location_or_link?: string | null;
+          project_id?: string | null;
+          presenter_id?: string | null;
+          host_id: string;
+          topic_summary?: string | null;
+          agenda?: string | null;
+          notes?: Json;
+          search_text?: string;
+          learning_outcomes?: string | null;
+          outcomes_published_at?: string | null;
+        };
+        Update: {
+          title?: string;
+          session_kind?: Database['public']['Enums']['session_kind'];
+          status?: Database['public']['Enums']['session_status'];
+          scheduled_at?: string;
+          duration_minutes?: number;
+          location_or_link?: string | null;
+          project_id?: string | null;
+          presenter_id?: string | null;
+          topic_summary?: string | null;
+          agenda?: string | null;
+          notes?: Json;
+          search_text?: string;
+          learning_outcomes?: string | null;
+          outcomes_published_at?: string | null;
+        };
+        Relationships: [];
+      };
+      session_attendees: {
+        Row: {
+          session_id: string;
+          user_id: string;
+          org_id: string;
+          attendance_status: Database['public']['Enums']['attendance_status'];
+          note: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          session_id: string;
+          user_id: string;
+          org_id: string;
+          attendance_status?: Database['public']['Enums']['attendance_status'];
+          note?: string | null;
+        };
+        Update: {
+          attendance_status?: Database['public']['Enums']['attendance_status'];
+          note?: string | null;
+        };
+        Relationships: [];
+      };
+      session_topic_suggestions: {
+        Row: {
+          id: string;
+          org_id: string;
+          suggested_by: string;
+          title: string;
+          description: string | null;
+          suggestion_type: Database['public']['Enums']['suggestion_type'];
+          guest_name: string | null;
+          guest_expertise: string | null;
+          guest_contact: string | null;
+          status: Database['public']['Enums']['suggestion_status'];
+          converted_session_id: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          suggested_by: string;
+          title: string;
+          description?: string | null;
+          suggestion_type?: Database['public']['Enums']['suggestion_type'];
+          guest_name?: string | null;
+          guest_expertise?: string | null;
+          guest_contact?: string | null;
+          status?: Database['public']['Enums']['suggestion_status'];
+          converted_session_id?: string | null;
+        };
+        Update: {
+          title?: string;
+          description?: string | null;
+          suggestion_type?: Database['public']['Enums']['suggestion_type'];
+          guest_name?: string | null;
+          guest_expertise?: string | null;
+          guest_contact?: string | null;
+          status?: Database['public']['Enums']['suggestion_status'];
+          converted_session_id?: string | null;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -921,7 +1205,9 @@ export type Database = {
         | 'task.deadline_changed'
         | 'journal.published'
         | 'knowledge.published'
-        | 'documentation.uploaded';
+        | 'documentation.uploaded'
+        | 'learning.shared'
+        | 'session.outcomes_published';
       reaction_type: 'thumbs_up' | 'celebrate' | 'heart' | 'insightful' | 'fire';
       entity_type:
         | 'project'
@@ -931,7 +1217,10 @@ export type Database = {
         | 'activity_event'
         | 'work_journal'
         | 'personal_note'
-        | 'knowledge_article';
+        | 'knowledge_article'
+        | 'learning_record'
+        | 'team_session'
+        | 'session_topic_suggestion';
       journal_status: 'draft' | 'submitted';
       journal_visibility: 'managers' | 'team';
       journal_entry_type:
@@ -951,6 +1240,17 @@ export type Database = {
         | 'best_practice'
         | 'learning_resource';
       article_status: 'draft' | 'published' | 'archived';
+      goal_type: 'learning' | 'growth' | 'delivery';
+      goal_status: 'active' | 'completed' | 'paused';
+      learning_record_type:
+        'article' | 'course' | 'video' | 'experiment' | 'book' | 'project_lesson' | 'workshop';
+      reflection_visibility: 'private' | 'managers' | 'team';
+      session_kind:
+        'friday_sharing' | 'team_meeting' | 'client_sync' | 'planning' | 'retrospective';
+      session_status: 'scheduled' | 'completed' | 'cancelled';
+      attendance_status: 'invited' | 'attending' | 'present' | 'absent' | 'excused';
+      suggestion_type: 'internal_topic' | 'external_guest';
+      suggestion_status: 'proposed' | 'planned' | 'scheduled' | 'declined';
     };
     CompositeTypes: Record<string, never>;
   };

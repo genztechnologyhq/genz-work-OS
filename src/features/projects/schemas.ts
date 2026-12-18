@@ -14,6 +14,7 @@ const entityTypeEnum = z.enum([
   'work_journal',
   'personal_note',
   'knowledge_article',
+  'team_session',
 ]);
 
 const isoDateOptional = z
