@@ -1,7 +1,19 @@
 # GenZ Work OS — Phased Implementation Plan
 
-> **Current Status:** **Phases 1 (Foundation), 2 (Core Work Management), 3 (Documentation), and 4 (Learning, Development & Sessions) implemented** (awaiting review and approval before Phase 5: Performance & Growth).  
+> **Current Status:** **Phases 1 (Foundation), 2 (Core Work Management), 3 (Documentation), 4 (Learning, Development & Sessions), and 5 (Performance & Growth) implemented** (awaiting review and approval before Phase 6: Finalization & Launch).  
 > **Phase 1 defaults applied:** `npm` (local `pnpm` corepack cache broken), `Africa/Addis_Ababa` org timezone, Monday week start, `3` weekly meetings target, `15:00` Friday session default time, Email + Password closed invite-only Auth (`enable_signup = false`), copyable one-time invite links until SMTP/Resend is configured.
+
+### Phase 5 Implementation Notes (2026-12-19)
+
+- **Migrations created:**
+  - `supabase/migrations/202612190013_phase5_enums.sql` (`review_period_type`, `review_status`, `performance_rating`; `entity_type` += `performance_review`)
+  - `supabase/migrations/202612190014_performance_schema.sql` (`performance_reviews`, `performance_review_scores` with DB-enforced non-empty `evidence_notes` CHECK on every rated dimension, `performance_review_evidence`, `member_goals.review_id` FK deferred from Phase 4, role-guard INSERT trigger, column-guard UPDATE trigger for subject response/acknowledgement, and private `audit_logs` trigger for `review.shared` / `review.acknowledged` — never emitted to `activity_events`)
+  - `supabase/migrations/202612190015_phase5_rls.sql` (`can_view_performance_review()`, `can_edit_performance_review()`, extended `can_view_entity()`, `ENABLE` + `FORCE RLS` on all 3 tables; `performance_reviews` SELECT evaluates directly on row columns so `INSERT ... RETURNING` works cleanly without self-query snapshot issues)
+  - `supabase/tests/05_performance_rls.sql` (verified on ephemeral `postgres:17` Docker container — all 7 assertion groups green)
+- **Live UX delivered:**
+  - Role-aware Performance & Growth hub (`/performance`): alphabetical Team Coverage list (no rankings, averages, or rating-based sorting), Team Reviews history, My Growth timeline, and Self-Reflection flow for every member.
+  - Private Review Composer (`/performance/[reviewId]`): 8 transparent qualitative dimensions with evidence guidance, DB- and UI-enforced written evidence notes, internship checkpoint status, side-by-side **Period Evidence Context** drawer (tasks, submitted journals, published Knowledge Hub articles, learning records, Friday sessions presented) with one-click Attach, Draft → Share → Member Response & Acknowledge lifecycle, and Follow-up Growth Goal creation linked via `member_goals.review_id`.
+  - Management `/overview` enhanced with **Reviews & 4-week team pulse** card (30-day coverage count, draft reviews, tasks in review, and a zero-dependency responsive bar comparison of completed tasks vs submitted journals over the last 4 weeks — no comparative employee charts).
 
 ### Phase 4 Implementation Notes (2026-12-19)
 

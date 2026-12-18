@@ -27,6 +27,9 @@ export type SessionStatus = Database['public']['Enums']['session_status'];
 export type AttendanceStatus = Database['public']['Enums']['attendance_status'];
 export type SuggestionType = Database['public']['Enums']['suggestion_type'];
 export type SuggestionStatus = Database['public']['Enums']['suggestion_status'];
+export type ReviewPeriodType = Database['public']['Enums']['review_period_type'];
+export type ReviewStatus = Database['public']['Enums']['review_status'];
+export type PerformanceRating = Database['public']['Enums']['performance_rating'];
 
 export const ORG_ROLES: readonly OrgRole[] = [
   'founder_admin',
@@ -363,4 +366,61 @@ export function canContributeByRole(
 
 export function isAssignableRole(role: string): role is OrgRole {
   return (ORG_ROLES as readonly string[]).includes(role);
+}
+
+export const REVIEW_PERIOD_TYPES: readonly ReviewPeriodType[] = [
+  'weekly',
+  'monthly',
+  'internship_checkpoint',
+  'self_reflection',
+] as const;
+
+export const REVIEW_PERIOD_TYPE_LABELS: Record<ReviewPeriodType, string> = {
+  weekly: 'Weekly Review',
+  monthly: 'Monthly Review',
+  internship_checkpoint: 'Internship Checkpoint',
+  self_reflection: 'Self-Reflection',
+};
+
+export const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
+  draft: 'Draft',
+  shared: 'Shared',
+  acknowledged: 'Acknowledged',
+};
+
+export const PERFORMANCE_RATINGS: readonly PerformanceRating[] = [
+  'not_observed',
+  'developing',
+  'meeting',
+  'strong',
+  'exemplary',
+] as const;
+
+export const PERFORMANCE_RATING_LABELS: Record<PerformanceRating, string> = {
+  not_observed: 'Not Observed',
+  developing: 'Developing',
+  meeting: 'Meeting Expectations',
+  strong: 'Strong',
+  exemplary: 'Exemplary',
+};
+
+export const INTERN_MILESTONE_OPTIONS = [
+  'Onboarding & Setup',
+  'Guided Contributions',
+  'Independent Feature Delivery',
+  'Ready for Full-Time Review',
+  'Needs Extra Support',
+] as const;
+
+export function canCreateManagerReview(
+  actor: RoleActor | null | undefined,
+  targetRole?: OrgRole | null,
+): boolean {
+  if (!isActive(actor)) return false;
+  if (actor.role === 'founder_admin') return true;
+  if (actor.role === 'product_manager') {
+    if (!targetRole) return true;
+    return targetRole !== 'founder_admin' && targetRole !== 'product_manager';
+  }
+  return false;
 }

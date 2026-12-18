@@ -33,6 +33,7 @@ import {
   type DashboardTaskSnapshot,
 } from '@/features/dashboard/queries';
 import { getJournalOverviewStats } from '@/features/journal/queries';
+import { getOverviewPerformanceSnapshot } from '@/features/performance/queries';
 import { getOverviewLearningAndCadence } from '@/features/sessions/queries';
 import {
   GOAL_TYPE_LABELS,
@@ -122,7 +123,7 @@ export default async function OverviewPage() {
   const todayIso = getTodayIsoDateInOrgZone(ctx.organization.timezone);
 
   if (isMgmt) {
-    const [data, journalStats, rhythm] = await Promise.all([
+    const [data, journalStats, rhythm, perf] = await Promise.all([
       getManagementDashboardData(ctx.organization.id, ctx.userId, ctx.organization.timezone),
       getJournalOverviewStats(ctx.organization.id, ctx.userId, todayIso, true),
       getOverviewLearningAndCadence(
@@ -131,7 +132,12 @@ export default async function OverviewPage() {
         ctx.organization.timezone,
         ctx.organization.weekly_meeting_target,
       ),
+      getOverviewPerformanceSnapshot(ctx.organization.id, ctx.organization.timezone),
     ]);
+    const trendMax = Math.max(
+      1,
+      ...perf.weeklyTrend.flatMap((w) => [w.completedTasks, w.submittedJournals]),
+    );
 
     const kpis = [
       { label: 'Team members', value: data.totalTeamMembers, href: '/team', icon: Users },
@@ -371,6 +377,83 @@ export default async function OverviewPage() {
                     {journalStats.teamTodayBlockers}
                   </div>
                   <div className="text-muted-foreground text-[11px]">With blockers</div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle>Reviews &amp; 4-week team pulse</CardTitle>
+                  <CardDescription>
+                    Private review coverage and org-level output (no individual rankings).
+                  </CardDescription>
+                </div>
+                <Button variant="ghost" size="sm" asChild>
+                  <Link href="/performance">Performance</Link>
+                </Button>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-lg border p-2.5">
+                    <div className="text-lg font-semibold tabular-nums">
+                      {perf.coveredMembers30d}/{perf.totalActiveMembers}
+                    </div>
+                    <div className="text-muted-foreground text-[10px]">Reviewed (30d)</div>
+                  </div>
+                  <div className="rounded-lg border p-2.5">
+                    <div className="text-lg font-semibold tabular-nums">
+                      {perf.draftReviewsCount}
+                    </div>
+                    <div className="text-muted-foreground text-[10px]">Draft reviews</div>
+                  </div>
+                  <div className="rounded-lg border p-2.5">
+                    <div className="text-lg font-semibold tabular-nums">
+                      {perf.inReviewTasksCount}
+                    </div>
+                    <div className="text-muted-foreground text-[10px]">Tasks in review</div>
+                  </div>
+                </div>
+
+                <div className="space-y-2 border-t pt-3">
+                  <div className="text-muted-foreground flex items-center justify-between text-[11px]">
+                    <span className="font-medium">Completed tasks vs submitted journals</span>
+                    <span className="flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1">
+                        <span className="bg-primary inline-block size-2 rounded-sm" />
+                        Tasks
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span className="inline-block size-2 rounded-sm bg-emerald-500" />
+                        Journals
+                      </span>
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-2 pt-1">
+                    {perf.weeklyTrend.map((w) => {
+                      const taskPct = Math.round((w.completedTasks / trendMax) * 100);
+                      const journalPct = Math.round((w.submittedJournals / trendMax) * 100);
+                      return (
+                        <div key={w.weekLabel} className="space-y-1 text-center">
+                          <div className="flex h-16 items-end justify-center gap-1">
+                            <div
+                              title={`${w.completedTasks} completed tasks`}
+                              className="bg-primary w-3 rounded-t-sm transition-all"
+                              style={{ height: `${Math.max(4, taskPct)}%` }}
+                            />
+                            <div
+                              title={`${w.submittedJournals} submitted journals`}
+                              className="w-3 rounded-t-sm bg-emerald-500 transition-all"
+                              style={{ height: `${Math.max(4, journalPct)}%` }}
+                            />
+                          </div>
+                          <div className="text-muted-foreground text-[10px] tabular-nums">
+                            {w.weekLabel}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </CardContent>
             </Card>

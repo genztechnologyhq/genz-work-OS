@@ -1,6 +1,6 @@
 import { createAvatarUrlMap } from '@/lib/auth/avatars';
 import type { ActivityEventType, ReactionType } from '@/lib/auth/permissions';
-import type { Json } from '@/lib/supabase/database.types';
+import type { Database, Json } from '@/lib/supabase/database.types';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 export type ActivityReactionSummary = {
@@ -27,18 +27,7 @@ export type ActivityFeedItem = {
   projectId: string | null;
   projectName: string | null;
   projectCode: string | null;
-  entityType:
-    | 'project'
-    | 'milestone'
-    | 'task'
-    | 'task_evidence'
-    | 'activity_event'
-    | 'work_journal'
-    | 'personal_note'
-    | 'knowledge_article'
-    | 'learning_record'
-    | 'team_session'
-    | 'session_topic_suggestion';
+  entityType: Database['public']['Enums']['entity_type'];
   entityId: string;
   summary: string;
   metadata: Record<string, Json | undefined>;

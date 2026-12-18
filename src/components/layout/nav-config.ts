@@ -33,7 +33,7 @@ export const WORKSPACE_NAV_ITEMS: readonly NavItem[] = [
   { label: 'Learning & Dev', href: '/learning', icon: GraduationCap },
   { label: 'Meetings & Sessions', href: '/sessions', icon: CalendarDays },
   { label: 'Team', href: '/team', icon: Users },
-  { label: 'Performance', href: '/performance', icon: TrendingUp, phaseBadge: 'P5' },
+  { label: 'Performance', href: '/performance', icon: TrendingUp },
 ] as const;
 
 export const PERSONAL_NAV_ITEMS: readonly NavItem[] = [

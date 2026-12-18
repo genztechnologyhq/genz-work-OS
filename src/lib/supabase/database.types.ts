@@ -877,6 +877,7 @@ export type Database = {
           description: string | null;
           skill_id: string | null;
           dimension_key: string | null;
+          review_id: string | null;
           target_date: string | null;
           status: Database['public']['Enums']['goal_status'];
           progress_note: string | null;
@@ -894,6 +895,7 @@ export type Database = {
           description?: string | null;
           skill_id?: string | null;
           dimension_key?: string | null;
+          review_id?: string | null;
           target_date?: string | null;
           status?: Database['public']['Enums']['goal_status'];
           progress_note?: string | null;
@@ -905,6 +907,7 @@ export type Database = {
           description?: string | null;
           skill_id?: string | null;
           dimension_key?: string | null;
+          review_id?: string | null;
           target_date?: string | null;
           status?: Database['public']['Enums']['goal_status'];
           progress_note?: string | null;
@@ -1150,6 +1153,109 @@ export type Database = {
         };
         Relationships: [];
       };
+      performance_reviews: {
+        Row: {
+          id: string;
+          org_id: string;
+          member_id: string;
+          reviewer_id: string;
+          review_period_type: Database['public']['Enums']['review_period_type'];
+          period_start: string;
+          period_end: string;
+          status: Database['public']['Enums']['review_status'];
+          overall_summary: string | null;
+          strengths: string | null;
+          growth_areas: string | null;
+          next_period_focus: string | null;
+          intern_milestone_status: string | null;
+          member_response: string | null;
+          shared_at: string | null;
+          acknowledged_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          member_id: string;
+          reviewer_id: string;
+          review_period_type: Database['public']['Enums']['review_period_type'];
+          period_start: string;
+          period_end: string;
+          status?: Database['public']['Enums']['review_status'];
+          overall_summary?: string | null;
+          strengths?: string | null;
+          growth_areas?: string | null;
+          next_period_focus?: string | null;
+          intern_milestone_status?: string | null;
+          member_response?: string | null;
+          shared_at?: string | null;
+          acknowledged_at?: string | null;
+        };
+        Update: {
+          period_start?: string;
+          period_end?: string;
+          status?: Database['public']['Enums']['review_status'];
+          overall_summary?: string | null;
+          strengths?: string | null;
+          growth_areas?: string | null;
+          next_period_focus?: string | null;
+          intern_milestone_status?: string | null;
+          member_response?: string | null;
+          shared_at?: string | null;
+          acknowledged_at?: string | null;
+        };
+        Relationships: [];
+      };
+      performance_review_scores: {
+        Row: {
+          id: string;
+          review_id: string;
+          dimension_key: string;
+          rating: Database['public']['Enums']['performance_rating'];
+          evidence_notes: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          review_id: string;
+          dimension_key: string;
+          rating?: Database['public']['Enums']['performance_rating'];
+          evidence_notes?: string | null;
+        };
+        Update: {
+          rating?: Database['public']['Enums']['performance_rating'];
+          evidence_notes?: string | null;
+        };
+        Relationships: [];
+      };
+      performance_review_evidence: {
+        Row: {
+          id: string;
+          review_id: string;
+          dimension_key: string | null;
+          entity_type: Database['public']['Enums']['entity_type'];
+          entity_id: string | null;
+          label: string;
+          url: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          review_id: string;
+          dimension_key?: string | null;
+          entity_type: Database['public']['Enums']['entity_type'];
+          entity_id?: string | null;
+          label: string;
+          url?: string | null;
+        };
+        Update: {
+          dimension_key?: string | null;
+          label?: string;
+          url?: string | null;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -1176,6 +1282,8 @@ export type Database = {
         Args: { p_entity_type: Database['public']['Enums']['entity_type']; p_entity_id: string };
         Returns: boolean;
       };
+      can_view_performance_review: { Args: { p_review_id: string }; Returns: boolean };
+      can_edit_performance_review: { Args: { p_review_id: string }; Returns: boolean };
     };
     Enums: {
       org_role:
@@ -1220,7 +1328,8 @@ export type Database = {
         | 'knowledge_article'
         | 'learning_record'
         | 'team_session'
-        | 'session_topic_suggestion';
+        | 'session_topic_suggestion'
+        | 'performance_review';
       journal_status: 'draft' | 'submitted';
       journal_visibility: 'managers' | 'team';
       journal_entry_type:
@@ -1251,6 +1360,9 @@ export type Database = {
       attendance_status: 'invited' | 'attending' | 'present' | 'absent' | 'excused';
       suggestion_type: 'internal_topic' | 'external_guest';
       suggestion_status: 'proposed' | 'planned' | 'scheduled' | 'declined';
+      review_period_type: 'weekly' | 'monthly' | 'internship_checkpoint' | 'self_reflection';
+      review_status: 'draft' | 'shared' | 'acknowledged';
+      performance_rating: 'not_observed' | 'developing' | 'meeting' | 'strong' | 'exemplary';
     };
     CompositeTypes: Record<string, never>;
   };
