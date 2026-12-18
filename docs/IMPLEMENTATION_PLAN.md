@@ -1,7 +1,20 @@
 # GenZ Work OS — Phased Implementation Plan
 
-> **Current Status:** **Phase 1 (Foundation) + Phase 2 (Core Work Management) implemented** (awaiting user review, live Supabase `.env.local` credentials, and approval before starting Phase 3).  
+> **Current Status:** **Phases 1 (Foundation), 2 (Core Work Management), and 3 (Documentation) implemented** (awaiting review, `.env.local` setup, and approval before Phase 4).  
 > **Phase 1 defaults applied:** `npm` (local `pnpm` corepack cache broken), `Africa/Addis_Ababa` org timezone, Monday week start, `3` weekly meetings target, `15:00` Friday session default time, Email + Password closed invite-only Auth (`enable_signup = false`), copyable one-time invite links until SMTP/Resend is configured.
+
+### Phase 3 Implementation Notes (2026-12-19)
+
+- **Migrations created:**
+  - `supabase/migrations/202612190007_phase3_enums.sql` (enum additions committed ahead of referencing triggers/constraints)
+  - `supabase/migrations/202612190008_documentation_schema.sql` (`work_journals`, `personal_notes`, `knowledge_articles`, expanded `attachments`/`comments`/`reactions` checks, publish-once triggers for `journal.published`, `knowledge.published`, and `documentation.uploaded`)
+  - `supabase/migrations/202612190009_phase3_rls_and_storage.sql` (`can_view_work_journal()`, extended entity helpers, `ENABLE` + `FORCE RLS` on all 3 tables, strict owner-only `personal_notes` + `private-files` Storage bucket, extended `workspace-files` for `knowledge_article`)
+  - `supabase/tests/03_docs_rls.sql` (pgTAP privacy proof suite)
+- **Live UX delivered:**
+  - Daily Work Journal (`/journal` + global `Cmd/Ctrl + J` Log Work modal with 1.5s debounced draft autosave, `localStorage` offline fallback, daily grouping + one-click Copy Recap, managers vs team visibility, and private attachments).
+  - Personal Notes (`/my/notes`, strictly owner-only RLS — zero `founder_admin` access — plus one-way copy into a new Knowledge Hub draft without leaking future private edits or `source_note_id`).
+  - Knowledge Hub (`/knowledge`, `/knowledge/[articleId]` with TipTap editing, categories, tags, project gating, file attachments, and discussions).
+  - `/overview` enhanced with live Work Journal check-in cards (today's submissions/blockers for management; today's entry count & draft reminder for members).
 
 ### Phase 2 Implementation Notes (2026-12-19)
 

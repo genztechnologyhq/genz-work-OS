@@ -224,7 +224,8 @@ All Phase 2 lifecycle events are recorded strictly via `public.record_activity_e
 - **Noise excluded:** Kanban `position` reordering, `labels`, description typo edits, and replies on activity feed items never create events.
 - **Historical visibility sync:** Updating `projects.visibility` automatically updates `activity_events.visibility` for that `project_id` so switching a project to `restricted` hides past events immediately.
 - **Optimistic concurrency:** `projects.version` and `tasks.version` auto-increment on meaningful updates; Server Actions pass `expectedVersion` and return `CONFLICT` on stale writes.
-- **Phase 3–5 additions:** `journal.published`, `knowledge.published`, `learning.shared`, `documentation.uploaded`, `session.outcomes_published`, `recognition.given`, and `announcement.published` will extend `activity_event_type` as those modules ship.
+- **Phase 3 implemented additions:** `journal.published` (emitted once via `published_at` guard when submitted as `team`), `knowledge.published` (emitted once on initial `published` transition), and `documentation.uploaded` (10m dedupe for files uploaded to published `knowledge_article` rows).
+- **Phase 4–5 remaining additions:** `learning.shared`, `session.outcomes_published`, `recognition.given`, and `announcement.published`.
 
 ### Planned Full-Product Activity Allowlist (Reference)
 

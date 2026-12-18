@@ -127,7 +127,9 @@ export async function listJournalEntries(
     const author = profileMap.get(r.user_id);
     const project = r.project_id ? projectMap.get(r.project_id) : undefined;
     const task = r.task_id ? taskMap.get(r.task_id) : undefined;
-    const taskProjCode = task ? (projectMap.get(task.project_id)?.code ?? project?.code ?? 'TSK') : null;
+    const taskProjCode = task
+      ? (projectMap.get(task.project_id)?.code ?? project?.code ?? 'TSK')
+      : null;
 
     return {
       id: r.id,

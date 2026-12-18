@@ -1,23 +1,29 @@
 import type { Metadata } from 'next';
-import { StickyNote } from 'lucide-react';
 
-import { PlannedModulePage } from '@/components/shared/planned-module-page';
+import { PageHeader } from '@/components/shared/page-header';
+import { NotesClient } from '@/features/notes/components/notes-client';
+import { listMyPersonalNotes } from '@/features/notes/queries';
+import { listProjectOptions } from '@/features/projects/queries';
+import { requireActiveMember } from '@/lib/auth/session';
 
-export const metadata: Metadata = { title: 'My Private Notes' };
+export const metadata: Metadata = {
+  title: 'My Private Notes',
+};
 
-export default function MyNotesPage() {
+export default async function MyNotesPage() {
+  const ctx = await requireActiveMember();
+  const [notes, projects] = await Promise.all([
+    listMyPersonalNotes(ctx.organization.id, ctx.userId),
+    listProjectOptions(ctx.organization.id),
+  ]);
+
   return (
-    <PlannedModulePage
-      title="My Private Notes"
-      description="A strictly private space for scratch notes, ideas, research, technical references, and bookmarks."
-      phase="Phase 3"
-      icon={StickyNote}
-      highlights={[
-        'Owner-only Postgres RLS — inaccessible even to Founder / Admin',
-        'Supports notes, ideas, technical notes, research, and bookmarks',
-        'Tags, pinning, TipTap rich text, and private search',
-        'Safe one-way copy action to share polished notes to Knowledge Hub',
-      ]}
-    />
+    <div className="space-y-6">
+      <PageHeader
+        title="My Private Notes"
+        description="Your personal space for scratch notes, technical thoughts, ideas, research, and bookmarks."
+      />
+      <NotesClient notes={notes} projects={projects} />
+    </div>
   );
 }

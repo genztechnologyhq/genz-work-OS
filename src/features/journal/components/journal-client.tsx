@@ -33,10 +33,7 @@ import { deleteJournalEntryAction } from '@/features/journal/actions';
 import { JournalEntryDialog } from '@/features/journal/components/journal-entry-dialog';
 import type { JournalEntryItem, JournalTaskOption } from '@/features/journal/queries';
 import type { PersonSummary } from '@/features/projects/queries';
-import {
-  JOURNAL_ENTRY_TYPE_LABELS,
-  JOURNAL_ENTRY_TYPES,
-} from '@/lib/auth/permissions';
+import { JOURNAL_ENTRY_TYPE_LABELS, JOURNAL_ENTRY_TYPES } from '@/lib/auth/permissions';
 import { formatDateOnly, formatRelativeTime } from '@/lib/dates';
 
 interface JournalClientProps {

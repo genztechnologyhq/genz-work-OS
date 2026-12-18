@@ -1,8 +1,8 @@
 # GenZ Work OS — Database Schema & Relationships
 
 > **Database Engine:** PostgreSQL (Supabase)  
-> **Document Status:** Phase 1 (`0001–0003`) & Phase 2 (`0004–0006`) migrations implemented; Phases 3–6 remain planned.  
-> **Phase 2 schema deltas vs. initial draft:** Added `tasks.labels text[]` (GIN), `projects.version` / `tasks.version` (optimistic concurrency), `activity_events.actor_name_snapshot`, implemented `attachments` + private `workspace-files` bucket early for task/project attachments, and aligned Phase 2 `activity_event_type` to the 12 core work events (`project.*`, `milestone.completed`, `task.*`).
+> **Document Status:** Phase 1 (`0001–0003`), Phase 2 (`0004–0006`), & Phase 3 (`0007–0009`) migrations implemented; Phases 4–6 remain planned.  
+> **Phase 3 notes:** `work_journals`, `personal_notes` (owner-only RLS), and `knowledge_articles` implemented with private `private-files` bucket (`work_journal`, `personal_note`) and `workspace-files` extended for `knowledge_article`. Enum additions live in `0007_phase3_enums.sql` so Postgres commits new enum values before constraints/triggers reference them.
 
 ---
 

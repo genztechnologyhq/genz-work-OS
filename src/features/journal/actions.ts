@@ -14,7 +14,11 @@ export async function saveJournalEntryAction(
   const ctx = await requireActiveMember();
   const parsed = saveJournalSchema.safeParse(input);
   if (!parsed.success) {
-    return fail('VALIDATION', 'Please check your journal entry.', z.flattenError(parsed.error).fieldErrors);
+    return fail(
+      'VALIDATION',
+      'Please check your journal entry.',
+      z.flattenError(parsed.error).fieldErrors,
+    );
   }
 
   const supabase = await createServerSupabaseClient();
@@ -71,7 +75,9 @@ export async function saveJournalEntryAction(
   return ok({ id: data.id, status: data.status, updatedAt: data.updated_at });
 }
 
-export async function deleteJournalEntryAction(id: string): Promise<ActionResult<{ deleted: true }>> {
+export async function deleteJournalEntryAction(
+  id: string,
+): Promise<ActionResult<{ deleted: true }>> {
   const ctx = await requireActiveMember();
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase

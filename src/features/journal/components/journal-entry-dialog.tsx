@@ -72,11 +72,7 @@ export function JournalEntryDialog({
     initialEntry?.visibility ?? 'managers',
   );
   const [showMore, setShowMore] = useState(
-    Boolean(
-      initialEntry?.remaining ||
-        initialEntry?.nextSteps ||
-        initialEntry?.learned,
-    ),
+    Boolean(initialEntry?.remaining || initialEntry?.nextSteps || initialEntry?.learned),
   );
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'offline'>('idle');
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -213,9 +209,7 @@ export function JournalEntryDialog({
       <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
-            <DialogTitle>
-              {initialEntry ? 'Edit work journal entry' : 'Log daily work'}
-            </DialogTitle>
+            <DialogTitle>{initialEntry ? 'Edit work journal entry' : 'Log daily work'}</DialogTitle>
             <span className="text-muted-foreground inline-flex items-center gap-1 text-[11px]">
               {saveState === 'saving' ? (
                 <>
@@ -501,10 +495,7 @@ export function JournalEntryDialog({
               Save draft
             </Button>
           ) : null}
-          <Button
-            onClick={() => handleSave('submitted')}
-            disabled={isPending || !workedOn.trim()}
-          >
+          <Button onClick={() => handleSave('submitted')} disabled={isPending || !workedOn.trim()}>
             {isPending ? <Loader2 className="size-4 animate-spin" /> : null}
             {initialEntry?.status === 'submitted'
               ? 'Update entry'

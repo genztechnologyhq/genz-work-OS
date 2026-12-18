@@ -29,9 +29,10 @@ import {
   getMemberDashboardData,
   type DashboardTaskSnapshot,
 } from '@/features/dashboard/queries';
+import { getJournalOverviewStats } from '@/features/journal/queries';
 import { canAccessManagementOverview, canCreateProject } from '@/lib/auth/permissions';
 import { requireActiveMember } from '@/lib/auth/session';
-import { formatDateOnly, isOverdueDate } from '@/lib/dates';
+import { formatDateOnly, getTodayIsoDateInOrgZone, isOverdueDate } from '@/lib/dates';
 
 export const metadata: Metadata = {
   title: 'Overview',
@@ -104,12 +105,13 @@ export default async function OverviewPage() {
   const firstName =
     ctx.profile.display_name?.trim() || ctx.profile.full_name.split(' ')[0] || 'Team';
 
+  const todayIso = getTodayIsoDateInOrgZone(ctx.organization.timezone);
+
   if (isMgmt) {
-    const data = await getManagementDashboardData(
-      ctx.organization.id,
-      ctx.userId,
-      ctx.organization.timezone,
-    );
+    const [data, journalStats] = await Promise.all([
+      getManagementDashboardData(ctx.organization.id, ctx.userId, ctx.organization.timezone),
+      getJournalOverviewStats(ctx.organization.id, ctx.userId, todayIso, true),
+    ]);
 
     const kpis = [
       { label: 'Team members', value: data.totalTeamMembers, href: '/team', icon: Users },
@@ -323,6 +325,38 @@ export default async function OverviewPage() {
 
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle>Daily work journals</CardTitle>
+                  <CardDescription>Today&apos;s submitted team updates.</CardDescription>
+                </div>
+                <Button variant="ghost" size="sm" asChild>
+                  <Link href="/journal?scope=team">Open</Link>
+                </Button>
+              </CardHeader>
+              <CardContent className="grid grid-cols-2 gap-3 text-center">
+                <div className="rounded-lg border p-3">
+                  <div className="text-xl font-semibold tabular-nums">
+                    {journalStats.teamTodaySubmitted}
+                  </div>
+                  <div className="text-muted-foreground text-[11px]">Submitted today</div>
+                </div>
+                <div className="rounded-lg border p-3">
+                  <div
+                    className={
+                      journalStats.teamTodayBlockers > 0
+                        ? 'text-destructive text-xl font-semibold tabular-nums'
+                        : 'text-xl font-semibold tabular-nums'
+                    }
+                  >
+                    {journalStats.teamTodayBlockers}
+                  </div>
+                  <div className="text-muted-foreground text-[11px]">With blockers</div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle>Upcoming deadlines</CardTitle>
                 <CalendarClock className="text-muted-foreground size-4" />
               </CardHeader>
@@ -373,11 +407,10 @@ export default async function OverviewPage() {
   }
 
   // Team Member Dashboard
-  const data = await getMemberDashboardData(
-    ctx.organization.id,
-    ctx.userId,
-    ctx.organization.timezone,
-  );
+  const [data, journalStats] = await Promise.all([
+    getMemberDashboardData(ctx.organization.id, ctx.userId, ctx.organization.timezone),
+    getJournalOverviewStats(ctx.organization.id, ctx.userId, todayIso, false),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -400,7 +433,7 @@ export default async function OverviewPage() {
         }
       />
 
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <Card className="gap-1 p-4">
           <span className="text-muted-foreground text-xs font-medium">My active projects</span>
           <div className="text-2xl font-semibold tabular-nums">{data.myActiveProjects.length}</div>
@@ -413,6 +446,18 @@ export default async function OverviewPage() {
           <span className="text-muted-foreground text-xs font-medium">Awaiting action</span>
           <div className="text-2xl font-semibold tabular-nums">{data.awaitingMyAction.length}</div>
         </Card>
+        <Link
+          href="/journal"
+          className="bg-card hover:border-foreground/25 flex flex-col gap-1 rounded-xl border p-4 transition-colors"
+        >
+          <span className="text-muted-foreground text-xs font-medium">Journal entries today</span>
+          <div className="text-2xl font-semibold tabular-nums">{journalStats.myTodayCount}</div>
+          <span className="text-muted-foreground text-[11px]">
+            {journalStats.myDraftCount > 0
+              ? `${journalStats.myDraftCount} draft saved`
+              : 'Press ⌘J to log work'}
+          </span>
+        </Link>
         <Card className="gap-1 p-4">
           <span className="text-muted-foreground text-xs font-medium">Recently completed</span>
           <div className="text-2xl font-semibold tabular-nums">{data.recentlyCompleted.length}</div>

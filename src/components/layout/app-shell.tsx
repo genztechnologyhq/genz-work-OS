@@ -41,6 +41,7 @@ interface AppShellProps {
   children: ReactNode;
   organizationName: string;
   organizationTagline: string;
+  headerAction?: ReactNode;
   user: {
     id: string;
     fullName: string;
@@ -129,7 +130,13 @@ function NavGroup({
   );
 }
 
-export function AppShell({ children, organizationName, organizationTagline, user }: AppShellProps) {
+export function AppShell({
+  children,
+  organizationName,
+  organizationTagline,
+  headerAction,
+  user,
+}: AppShellProps) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -270,6 +277,7 @@ export function AppShell({ children, organizationName, organizationTagline, user
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
+              {headerAction}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
