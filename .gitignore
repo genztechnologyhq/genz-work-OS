@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+.pnp.*
+
+# Next.js
+.next/
+out/
+build/
+next-env.d.ts
+
+# Environment & secrets (NEVER commit real credentials)
+.env
+.env.*
+!.env.example
+
+# Testing & coverage
+coverage/
+playwright-report/
+test-results/
+
+# Supabase local temp state
+supabase/.temp/
+supabase/.branches/
+
+# Misc
+.DS_Store
+*.log
+*.tsbuildinfo

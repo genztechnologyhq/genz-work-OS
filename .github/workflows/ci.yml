@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    uses: genztechnologyhq/.github/.github/workflows/reusable-security-scan.yml@main
+
+  node-ci:
+    uses: genztechnologyhq/.github/.github/workflows/reusable-node-ci.yml@main
+    with:
+      package-manager: npm
+      node-version: '22'
+      run-format: true
+      run-lint: true
+      run-typecheck: true
+      run-unit-tests: true
+      run-build: true

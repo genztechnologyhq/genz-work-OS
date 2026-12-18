@@ -1,0 +1,282 @@
+import type { Database } from '@/lib/supabase/database.types';
+
+export type OrgRole = Database['public']['Enums']['org_role'];
+export type MemberStatus = Database['public']['Enums']['member_status'];
+export type SkillProficiency = Database['public']['Enums']['skill_proficiency'];
+export type ProjectType = Database['public']['Enums']['project_type'];
+export type ProjectStatus = Database['public']['Enums']['project_status'];
+export type ProjectVisibility = Database['public']['Enums']['project_visibility'];
+export type ProjectRole = Database['public']['Enums']['project_role'];
+export type WorkPriority = Database['public']['Enums']['work_priority'];
+export type MilestoneStatus = Database['public']['Enums']['milestone_status'];
+export type TaskStatus = Database['public']['Enums']['task_status'];
+export type ActivityEventType = Database['public']['Enums']['activity_event_type'];
+export type ReactionType = Database['public']['Enums']['reaction_type'];
+export type JournalStatus = Database['public']['Enums']['journal_status'];
+export type JournalVisibility = Database['public']['Enums']['journal_visibility'];
+export type JournalEntryType = Database['public']['Enums']['journal_entry_type'];
+export type NoteType = Database['public']['Enums']['note_type'];
+export type KnowledgeCategory = Database['public']['Enums']['knowledge_category'];
+export type ArticleStatus = Database['public']['Enums']['article_status'];
+
+export const ORG_ROLES: readonly OrgRole[] = [
+  'founder_admin',
+  'product_manager',
+  'project_lead',
+  'developer',
+  'designer',
+  'intern',
+] as const;
+
+export const ORG_ROLE_LABELS: Record<OrgRole, string> = {
+  founder_admin: 'Founder / Admin',
+  product_manager: 'Product Manager',
+  project_lead: 'Project Lead',
+  developer: 'Developer',
+  designer: 'Designer',
+  intern: 'Intern',
+};
+
+export const ORG_ROLE_DESCRIPTIONS: Record<OrgRole, string> = {
+  founder_admin: 'Full organization governance, invitations, member management, and visibility.',
+  product_manager: 'Coordinates projects, tasks, announcements, and scoped team reviews.',
+  project_lead: 'Leads assigned projects, milestones, and team delivery execution.',
+  developer: 'Contributes across engineering projects, documentation, and peer learning.',
+  designer: 'Contributes across design systems, UX research, documentation, and learning.',
+  intern: 'Guided contributor with full access to learning, journaling, and assigned work.',
+};
+
+export const SKILL_PROFICIENCY_LABELS: Record<SkillProficiency, string> = {
+  exploring: 'Exploring',
+  working: 'Working',
+  proficient: 'Proficient',
+  strong: 'Strong',
+};
+
+export const PROJECT_TYPES: readonly ProjectType[] = [
+  'internal_product',
+  'client_project',
+  'research_initiative',
+] as const;
+
+export const PROJECT_TYPE_LABELS: Record<ProjectType, string> = {
+  internal_product: 'Internal Product',
+  client_project: 'Client Project',
+  research_initiative: 'Research / Initiative',
+};
+
+export const PROJECT_STATUSES: readonly ProjectStatus[] = [
+  'planning',
+  'active',
+  'on_hold',
+  'completed',
+  'archived',
+] as const;
+
+export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
+  planning: 'Planning',
+  active: 'Active',
+  on_hold: 'On Hold',
+  completed: 'Completed',
+  archived: 'Archived',
+};
+
+export const PROJECT_ROLE_LABELS: Record<ProjectRole, string> = {
+  lead: 'Project Lead',
+  member: 'Member',
+  viewer: 'Viewer',
+};
+
+export const WORK_PRIORITIES: readonly WorkPriority[] = [
+  'low',
+  'medium',
+  'high',
+  'urgent',
+] as const;
+
+export const WORK_PRIORITY_LABELS: Record<WorkPriority, string> = {
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  urgent: 'Urgent',
+};
+
+export const TASK_STATUSES: readonly TaskStatus[] = [
+  'backlog',
+  'todo',
+  'in_progress',
+  'in_review',
+  'blocked',
+  'completed',
+] as const;
+
+export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
+  backlog: 'Backlog',
+  todo: 'To Do',
+  in_progress: 'In Progress',
+  in_review: 'In Review',
+  blocked: 'Blocked',
+  completed: 'Completed',
+};
+
+export const MILESTONE_STATUS_LABELS: Record<MilestoneStatus, string> = {
+  pending: 'Pending',
+  in_progress: 'In Progress',
+  completed: 'Completed',
+};
+
+export const ACTIVITY_EVENT_LABELS: Record<ActivityEventType, string> = {
+  'project.created': 'Project created',
+  'project.updated': 'Project updated',
+  'project.status_changed': 'Project status',
+  'project.member_added': 'Member added',
+  'milestone.completed': 'Milestone completed',
+  'task.created': 'Task created',
+  'task.assigned': 'Task assigned',
+  'task.status_changed': 'Status changed',
+  'task.submitted_for_review': 'Submitted for review',
+  'task.completed': 'Task completed',
+  'task.commented': 'Comment added',
+  'task.deadline_changed': 'Deadline updated',
+  'journal.published': 'Journal shared',
+  'knowledge.published': 'Article published',
+  'documentation.uploaded': 'Doc uploaded',
+};
+
+export const JOURNAL_ENTRY_TYPES: readonly JournalEntryType[] = [
+  'task_work',
+  'research',
+  'meeting',
+  'debugging',
+  'exploration',
+  'documentation',
+  'other',
+] as const;
+
+export const JOURNAL_ENTRY_TYPE_LABELS: Record<JournalEntryType, string> = {
+  task_work: 'Task work',
+  research: 'Research',
+  meeting: 'Meeting',
+  debugging: 'Debugging',
+  exploration: 'Exploration',
+  documentation: 'Documentation',
+  other: 'Other',
+};
+
+export const NOTE_TYPES: readonly NoteType[] = [
+  'note',
+  'idea',
+  'technical',
+  'research',
+  'bookmark',
+] as const;
+
+export const NOTE_TYPE_LABELS: Record<NoteType, string> = {
+  note: 'Note',
+  idea: 'Idea',
+  technical: 'Technical',
+  research: 'Research',
+  bookmark: 'Bookmark',
+};
+
+export const KNOWLEDGE_CATEGORIES: readonly KnowledgeCategory[] = [
+  'documentation',
+  'tutorial',
+  'troubleshooting',
+  'adr',
+  'best_practice',
+  'learning_resource',
+] as const;
+
+export const KNOWLEDGE_CATEGORY_LABELS: Record<KnowledgeCategory, string> = {
+  documentation: 'Documentation',
+  tutorial: 'Tutorial',
+  troubleshooting: 'Troubleshooting',
+  adr: 'Architecture Decision',
+  best_practice: 'Best Practice',
+  learning_resource: 'Learning Resource',
+};
+
+export const ARTICLE_STATUS_LABELS: Record<ArticleStatus, string> = {
+  draft: 'Draft',
+  published: 'Published',
+  archived: 'Archived',
+};
+
+export const REACTION_META: Record<ReactionType, { emoji: string; label: string }> = {
+  thumbs_up: { emoji: '👍', label: 'Like' },
+  celebrate: { emoji: '🎉', label: 'Celebrate' },
+  heart: { emoji: '❤️', label: 'Appreciate' },
+  insightful: { emoji: '💡', label: 'Insightful' },
+  fire: { emoji: '🔥', label: 'Great momentum' },
+};
+
+export const REACTION_TYPES: readonly ReactionType[] = [
+  'thumbs_up',
+  'celebrate',
+  'heart',
+  'insightful',
+  'fire',
+] as const;
+
+type RoleActor = {
+  role: OrgRole;
+  status: MemberStatus;
+};
+
+function isActive(actor: RoleActor | null | undefined): actor is RoleActor {
+  return Boolean(actor && actor.status === 'active');
+}
+
+export function canManageOrganization(actor: RoleActor | null | undefined): boolean {
+  return isActive(actor) && actor.role === 'founder_admin';
+}
+
+export function canManageInvitations(actor: RoleActor | null | undefined): boolean {
+  return isActive(actor) && actor.role === 'founder_admin';
+}
+
+export function canManageMembers(actor: RoleActor | null | undefined): boolean {
+  return isActive(actor) && actor.role === 'founder_admin';
+}
+
+export function canViewAuditLogs(actor: RoleActor | null | undefined): boolean {
+  return isActive(actor) && actor.role === 'founder_admin';
+}
+
+export function canManageSkillsCatalog(actor: RoleActor | null | undefined): boolean {
+  return isActive(actor) && (actor.role === 'founder_admin' || actor.role === 'product_manager');
+}
+
+export function canAccessManagementOverview(actor: RoleActor | null | undefined): boolean {
+  return isActive(actor) && (actor.role === 'founder_admin' || actor.role === 'product_manager');
+}
+
+export function canCreateProject(actor: RoleActor | null | undefined): boolean {
+  return isActive(actor) && (actor.role === 'founder_admin' || actor.role === 'product_manager');
+}
+
+export function canDeleteProject(actor: RoleActor | null | undefined): boolean {
+  return isActive(actor) && actor.role === 'founder_admin';
+}
+
+export function canManageProjectByRole(
+  actor: RoleActor | null | undefined,
+  projectRole: ProjectRole | null | undefined,
+): boolean {
+  if (!isActive(actor)) return false;
+  if (actor.role === 'founder_admin' || actor.role === 'product_manager') return true;
+  return projectRole === 'lead';
+}
+
+export function canContributeByRole(
+  actor: RoleActor | null | undefined,
+  projectRole: ProjectRole | null | undefined,
+): boolean {
+  if (!isActive(actor)) return false;
+  return projectRole !== 'viewer';
+}
+
+export function isAssignableRole(role: string): role is OrgRole {
+  return (ORG_ROLES as readonly string[]).includes(role);
+}

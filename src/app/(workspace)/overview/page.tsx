@@ -1,0 +1,538 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import {
+  AlertCircle,
+  AlertOctagon,
+  ArrowRight,
+  CalendarClock,
+  CheckCircle2,
+  FolderKanban,
+  ListTodo,
+  Plus,
+  Users,
+} from 'lucide-react';
+
+import { EmptyState } from '@/components/shared/empty-state';
+import { PageHeader } from '@/components/shared/page-header';
+import { RoleBadge } from '@/components/shared/role-badge';
+import { UserAvatar } from '@/components/shared/user-avatar';
+import {
+  PriorityBadge,
+  ProjectStatusBadge,
+  TaskStatusBadge,
+} from '@/components/shared/work-badges';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { ActivityFeedClient } from '@/features/activity/components/activity-feed-client';
+import {
+  getManagementDashboardData,
+  getMemberDashboardData,
+  type DashboardTaskSnapshot,
+} from '@/features/dashboard/queries';
+import { canAccessManagementOverview, canCreateProject } from '@/lib/auth/permissions';
+import { requireActiveMember } from '@/lib/auth/session';
+import { formatDateOnly, isOverdueDate } from '@/lib/dates';
+
+export const metadata: Metadata = {
+  title: 'Overview',
+};
+
+function TaskCompactList({
+  tasks,
+  todayIso,
+  emptyText,
+}: {
+  tasks: DashboardTaskSnapshot[];
+  todayIso: string;
+  emptyText: string;
+}) {
+  if (tasks.length === 0) {
+    return <p className="text-muted-foreground text-xs">{emptyText}</p>;
+  }
+  return (
+    <ul className="divide-y">
+      {tasks.map((t) => {
+        const overdue = isOverdueDate(t.dueDate, t.status, todayIso);
+        return (
+          <li key={t.id} className="py-2.5 first:pt-0 last:pb-0">
+            <Link
+              href={`/projects/${t.projectId}?tab=tasks&task=${t.id}`}
+              className="group flex items-start justify-between gap-3"
+            >
+              <div className="min-w-0 space-y-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-muted-foreground font-mono text-[11px]">{t.taskKey}</span>
+                  <span className="group-hover:text-brand truncate text-sm font-medium transition-colors">
+                    {t.title}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="text-muted-foreground">{t.projectName}</span>
+                  <TaskStatusBadge status={t.status} />
+                  <PriorityBadge priority={t.priority} />
+                  {t.ownerName ? (
+                    <span className="text-muted-foreground">· {t.ownerName}</span>
+                  ) : null}
+                </div>
+                {t.blockedReason ? (
+                  <p className="text-destructive text-xs">{t.blockedReason}</p>
+                ) : null}
+              </div>
+              {t.dueDate ? (
+                <span
+                  className={
+                    overdue
+                      ? 'text-destructive inline-flex shrink-0 items-center gap-1 text-xs font-medium tabular-nums'
+                      : 'text-muted-foreground shrink-0 text-xs tabular-nums'
+                  }
+                >
+                  {overdue ? <AlertCircle className="size-3" /> : null}
+                  {formatDateOnly(t.dueDate, 'MMM d')}
+                </span>
+              ) : null}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export default async function OverviewPage() {
+  const ctx = await requireActiveMember();
+  const isMgmt = canAccessManagementOverview(ctx.membership);
+  const firstName =
+    ctx.profile.display_name?.trim() || ctx.profile.full_name.split(' ')[0] || 'Team';
+
+  if (isMgmt) {
+    const data = await getManagementDashboardData(
+      ctx.organization.id,
+      ctx.userId,
+      ctx.organization.timezone,
+    );
+
+    const kpis = [
+      { label: 'Team members', value: data.totalTeamMembers, href: '/team', icon: Users },
+      {
+        label: 'Active projects',
+        value: data.activeProjects,
+        href: '/projects',
+        icon: FolderKanban,
+      },
+      { label: 'Active tasks', value: data.activeTasks, href: '/projects', icon: ListTodo },
+      {
+        label: 'Completed tasks',
+        value: data.completedTasks,
+        href: '/projects',
+        icon: CheckCircle2,
+      },
+      {
+        label: 'Overdue tasks',
+        value: data.overdueTasks,
+        href: '/projects',
+        icon: AlertCircle,
+        alert: data.overdueTasks > 0,
+      },
+      {
+        label: 'Blocked tasks',
+        value: data.blockedTasks,
+        href: '/projects',
+        icon: AlertOctagon,
+        alert: data.blockedTasks > 0,
+      },
+    ];
+
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title={`Welcome back, ${firstName}`}
+          description={`Live workspace overview for ${ctx.organization.name}.`}
+          badge={<RoleBadge role={ctx.membership.role} />}
+          actions={
+            <>
+              <Button variant="outline" size="sm" asChild>
+                <Link href="/activity">View activity</Link>
+              </Button>
+              {canCreateProject(ctx.membership) ? (
+                <Button size="sm" asChild>
+                  <Link href="/projects">
+                    <Plus className="size-3.5" />
+                    Projects
+                  </Link>
+                </Button>
+              ) : null}
+            </>
+          }
+        />
+
+        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          {kpis.map((kpi) => {
+            const Icon = kpi.icon;
+            return (
+              <Link
+                key={kpi.label}
+                href={kpi.href}
+                className="bg-card hover:border-foreground/25 flex flex-col gap-1.5 rounded-xl border p-4 transition-colors"
+              >
+                <div className="text-muted-foreground flex items-center justify-between text-xs font-medium">
+                  <span className="truncate">{kpi.label}</span>
+                  <Icon className={kpi.alert ? 'text-destructive size-4' : 'size-4'} />
+                </div>
+                <div
+                  className={
+                    kpi.alert
+                      ? 'text-destructive text-2xl font-semibold tabular-nums'
+                      : 'text-2xl font-semibold tabular-nums'
+                  }
+                >
+                  {kpi.value}
+                </div>
+              </Link>
+            );
+          })}
+        </section>
+
+        <div className="grid gap-5 lg:grid-cols-3">
+          {/* Left: Activity + Project Progress */}
+          <div className="space-y-5 lg:col-span-2">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle>Project progress</CardTitle>
+                  <CardDescription>What is active across GenZ right now.</CardDescription>
+                </div>
+                <Button variant="ghost" size="sm" asChild>
+                  <Link href="/projects">
+                    All projects
+                    <ArrowRight className="size-3.5" />
+                  </Link>
+                </Button>
+              </CardHeader>
+              <CardContent>
+                {data.projectProgress.length === 0 ? (
+                  <EmptyState
+                    icon={FolderKanban}
+                    title="No projects created yet"
+                    description="Create your first project (such as AgriX) to see delivery progress here."
+                    action={
+                      <Button size="sm" asChild>
+                        <Link href="/projects">Go to Projects</Link>
+                      </Button>
+                    }
+                  />
+                ) : (
+                  <div className="space-y-4">
+                    {data.projectProgress.map((p) => {
+                      const pct =
+                        p.totalTasks > 0 ? Math.round((p.completedTasks / p.totalTasks) * 100) : 0;
+                      return (
+                        <Link
+                          key={p.id}
+                          href={`/projects/${p.id}`}
+                          className="group block space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-sm">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <span className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 font-mono text-[11px]">
+                                {p.code}
+                              </span>
+                              <span className="group-hover:text-brand truncate font-medium transition-colors">
+                                {p.name}
+                              </span>
+                              <ProjectStatusBadge status={p.status} />
+                            </div>
+                            <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+                              {p.completedTasks}/{p.totalTasks} · {pct}%
+                            </span>
+                          </div>
+                          <div className="bg-muted h-1.5 overflow-hidden rounded-full">
+                            <div
+                              className="bg-primary h-full rounded-full transition-all"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle>Recent team activity</CardTitle>
+                  <CardDescription>
+                    Meaningful accomplishments and updates across projects.
+                  </CardDescription>
+                </div>
+                <Button variant="ghost" size="sm" asChild>
+                  <Link href="/activity">
+                    Full feed
+                    <ArrowRight className="size-3.5" />
+                  </Link>
+                </Button>
+              </CardHeader>
+              <CardContent>
+                <ActivityFeedClient
+                  initialPage={{ items: data.recentActivities, nextCursor: null }}
+                  projects={[]}
+                  teamMembers={[]}
+                  orgId={ctx.organization.id}
+                  orgTimezone={ctx.organization.timezone}
+                  compact
+                  showFilters={false}
+                />
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Right: Needs Attention + Deadlines + Team Workload */}
+          <div className="space-y-5">
+            <Card>
+              <CardHeader>
+                <CardTitle>Needs attention</CardTitle>
+                <CardDescription>
+                  Blocked and overdue tasks requiring follow-through.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-5">
+                <div className="space-y-2">
+                  <h3 className="text-destructive text-xs font-semibold tracking-wider uppercase">
+                    Blocked ({data.blockedTasks})
+                  </h3>
+                  <TaskCompactList
+                    tasks={data.blockedList}
+                    todayIso={data.todayIso}
+                    emptyText="No blocked tasks right now."
+                  />
+                </div>
+                <div className="space-y-2 border-t pt-4">
+                  <h3 className="text-amber-700 dark:text-amber-400 text-xs font-semibold tracking-wider uppercase">
+                    Overdue ({data.overdueTasks})
+                  </h3>
+                  <TaskCompactList
+                    tasks={data.overdueList}
+                    todayIso={data.todayIso}
+                    emptyText="Nothing overdue."
+                  />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle>Upcoming deadlines</CardTitle>
+                <CalendarClock className="text-muted-foreground size-4" />
+              </CardHeader>
+              <CardContent>
+                <TaskCompactList
+                  tasks={data.upcomingDeadlines}
+                  todayIso={data.todayIso}
+                  emptyText="No deadlines in the next 14 days."
+                />
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Team workload</CardTitle>
+                <CardDescription>Active ownership across members (no rankings).</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {data.teamWorkload.map((member) => (
+                  <Link
+                    key={member.userId}
+                    href={`/team/${member.userId}`}
+                    className="hover:bg-muted/40 flex items-center justify-between gap-2 rounded-md p-1.5 transition-colors"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <UserAvatar name={member.fullName} src={member.avatarUrl} size="sm" />
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-medium">{member.fullName}</div>
+                        <div className="text-muted-foreground truncate text-[11px]">
+                          {member.jobTitle || 'Team Member'}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-muted-foreground shrink-0 text-right text-[11px] tabular-nums">
+                      <div className="text-foreground font-medium">{member.activeTasks} active</div>
+                      <div>
+                        {member.inReviewTasks} review · {member.blockedTasks} blocked
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Team Member Dashboard
+  const data = await getMemberDashboardData(
+    ctx.organization.id,
+    ctx.userId,
+    ctx.organization.timezone,
+  );
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={`Welcome back, ${firstName}`}
+        description="Your active projects, priorities, upcoming deadlines, and recent team updates."
+        badge={<RoleBadge role={ctx.membership.role} />}
+        actions={
+          <>
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/projects">Projects</Link>
+            </Button>
+            <Button size="sm" asChild>
+              <Link href="/my-tasks">
+                My Tasks
+                <ArrowRight className="size-3.5" />
+              </Link>
+            </Button>
+          </>
+        }
+      />
+
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Card className="gap-1 p-4">
+          <span className="text-muted-foreground text-xs font-medium">My active projects</span>
+          <div className="text-2xl font-semibold tabular-nums">{data.myActiveProjects.length}</div>
+        </Card>
+        <Card className="gap-1 p-4">
+          <span className="text-muted-foreground text-xs font-medium">My assigned tasks</span>
+          <div className="text-2xl font-semibold tabular-nums">{data.myAssignedTasks.length}</div>
+        </Card>
+        <Card className="gap-1 p-4">
+          <span className="text-muted-foreground text-xs font-medium">Awaiting action</span>
+          <div className="text-2xl font-semibold tabular-nums">{data.awaitingMyAction.length}</div>
+        </Card>
+        <Card className="gap-1 p-4">
+          <span className="text-muted-foreground text-xs font-medium">Recently completed</span>
+          <div className="text-2xl font-semibold tabular-nums">{data.recentlyCompleted.length}</div>
+        </Card>
+      </section>
+
+      <div className="grid gap-5 lg:grid-cols-3">
+        <div className="space-y-5 lg:col-span-2">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle>Today&apos;s priorities</CardTitle>
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/my-tasks">All my tasks</Link>
+              </Button>
+            </CardHeader>
+            <CardContent>
+              <TaskCompactList
+                tasks={data.todaysPriorities}
+                todayIso={data.todayIso}
+                emptyText="No urgent or in-progress tasks flagged right now."
+              />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle>Recent activity</CardTitle>
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/activity">Full feed</Link>
+              </Button>
+            </CardHeader>
+            <CardContent>
+              <ActivityFeedClient
+                initialPage={{ items: data.recentActivities, nextCursor: null }}
+                projects={[]}
+                teamMembers={[]}
+                orgId={ctx.organization.id}
+                orgTimezone={ctx.organization.timezone}
+                compact
+                showFilters={false}
+              />
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="space-y-5">
+          <Card>
+            <CardHeader>
+              <CardTitle>My active projects</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {data.myActiveProjects.length === 0 ? (
+                <p className="text-muted-foreground text-xs">
+                  You are not assigned to any active projects yet.
+                </p>
+              ) : (
+                data.myActiveProjects.map((p) => {
+                  const pct =
+                    p.totalTasks > 0 ? Math.round((p.completedTasks / p.totalTasks) * 100) : 0;
+                  return (
+                    <Link key={p.id} href={`/projects/${p.id}`} className="group block space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="group-hover:text-brand font-medium transition-colors">
+                          {p.name}
+                        </span>
+                        <span className="text-muted-foreground tabular-nums">{pct}%</span>
+                      </div>
+                      <div className="bg-muted h-1.5 overflow-hidden rounded-full">
+                        <div
+                          className="bg-primary h-full rounded-full"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </Link>
+                  );
+                })
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Tasks awaiting my action</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <TaskCompactList
+                tasks={data.awaitingMyAction}
+                todayIso={data.todayIso}
+                emptyText="Nothing blocked or awaiting review."
+              />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Upcoming deadlines</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <TaskCompactList
+                tasks={data.upcomingDeadlines}
+                todayIso={data.todayIso}
+                emptyText="No deadlines in the next 14 days."
+              />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Recently completed</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <TaskCompactList
+                tasks={data.recentlyCompleted}
+                todayIso={data.todayIso}
+                emptyText="Completed tasks will appear here."
+              />
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

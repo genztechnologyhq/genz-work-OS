@@ -1,0 +1,53 @@
+# GenZ Work OS — Local Supabase CLI Configuration
+# NOTE: Production settings (enable_signup = false, storage limits, SMTP) must also
+# be mirrored inside each hosted Supabase Cloud project dashboard.
+
+project_id = "genz-work-os"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "storage"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[studio]
+enabled = true
+port = 54323
+
+[local_smtp]
+# Mailpit/Inbucket local mail capture for testing invite & password reset emails
+enabled = true
+port = 54324
+
+[storage]
+enabled = true
+file_size_limit = "15MiB"
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/auth/callback", "http://localhost:3000/reset-password"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+# CRITICAL: Closed internal workspace — NO public self-registration!
+enable_signup = false
+enable_anonymous_sign_ins = false
+minimum_password_length = 10
+password_requirements = "lower_upper_letters_digits"
+
+[auth.email]
+enable_signup = false
+double_confirm_changes = true
+enable_confirmations = true
+secure_password_change = true
+max_frequency = "10s"
+
+[realtime]
+enabled = true

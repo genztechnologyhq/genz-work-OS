@@ -1,0 +1,105 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { ShieldAlert } from 'lucide-react';
+
+import { EmptyState } from '@/components/shared/empty-state';
+import { PageHeader } from '@/components/shared/page-header';
+import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { AuditLogTable } from '@/features/organization/components/audit-log-table';
+import { InvitationsPanel } from '@/features/organization/components/invitations-panel';
+import { MembersAdminPanel } from '@/features/organization/components/members-admin-panel';
+import { OrgSettingsForm } from '@/features/organization/components/org-settings-form';
+import { listAuditLogs, listInvitations, listTeamMembers } from '@/features/organization/queries';
+import { canManageOrganization } from '@/lib/auth/permissions';
+import { requireActiveMember } from '@/lib/auth/session';
+
+export const metadata: Metadata = {
+  title: 'Admin Console',
+};
+
+const VALID_TABS = new Set(['invitations', 'members', 'organization', 'audit']);
+
+export default async function AdminSettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const ctx = await requireActiveMember();
+
+  if (!canManageOrganization(ctx.membership)) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Admin Console" description="Restricted to Founder / Admin." />
+        <EmptyState
+          icon={ShieldAlert}
+          title="Administrator access required"
+          description="Only active Founder / Admin members can manage organization settings, invitations, member roles, and audit logs."
+          action={
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/overview">Return to Overview</Link>
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+
+  const params = await searchParams;
+  const activeTab = params.tab && VALID_TABS.has(params.tab) ? params.tab : 'invitations';
+
+  const [invitations, members, logs] = await Promise.all([
+    listInvitations(ctx.organization.id),
+    listTeamMembers(ctx.organization.id),
+    listAuditLogs(ctx.organization.id, 75),
+  ]);
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Admin Console"
+        description={`Governance, invitations, roles, and audit trail for ${ctx.organization.name}.`}
+      />
+
+      <Tabs defaultValue={activeTab}>
+        <TabsList className="flex-wrap h-auto">
+          <TabsTrigger value="invitations">Invitations ({invitations.length})</TabsTrigger>
+          <TabsTrigger value="members">Members ({members.length})</TabsTrigger>
+          <TabsTrigger value="organization">Organization</TabsTrigger>
+          <TabsTrigger value="audit">Audit Log ({logs.length})</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="invitations">
+          <InvitationsPanel invitations={invitations} orgTimezone={ctx.organization.timezone} />
+        </TabsContent>
+
+        <TabsContent value="members">
+          <MembersAdminPanel
+            members={members}
+            currentUserId={ctx.userId}
+            orgTimezone={ctx.organization.timezone}
+          />
+        </TabsContent>
+
+        <TabsContent value="organization">
+          <OrgSettingsForm
+            defaultValues={{
+              name: ctx.organization.name,
+              tagline: ctx.organization.tagline,
+              timezone: ctx.organization.timezone,
+              weekStartDay: ctx.organization.week_start_day,
+              weeklyMeetingTarget: ctx.organization.weekly_meeting_target,
+              fridaySessionDefaultTime: ctx.organization.friday_session_default_time
+                ? ctx.organization.friday_session_default_time.slice(0, 5)
+                : '',
+            }}
+          />
+        </TabsContent>
+
+        <TabsContent value="audit">
+          <AuditLogTable logs={logs} orgTimezone={ctx.organization.timezone} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
