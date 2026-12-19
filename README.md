@@ -1,26 +1,5 @@
 # GenZ Work OS
 
-> **Work. Document. Learn. Grow.**  
-> Private internal operating platform for **GenZ Technology** (`genztechnologyhq` · [genz.et](https://genz.et)).
-
-**Current status:** Phase 1 — Foundation implemented. Phases 2–6 are planned (see [`docs/IMPLEMENTATION_PLAN.md`](./docs/IMPLEMENTATION_PLAN.md)).
-
-## What Is Built in Phase 1
-
-- **Next.js 16 (App Router) + React 19 + TypeScript strict + Tailwind CSS 4 + shadcn/ui**
-- **Closed, invitation-only authentication** (`enable_signup = false`, hashed single-use `/invite/[token]` links expiring in 7 days, password reset, `src/proxy.ts` route protection, JWT validation via `supabase.auth.getUser()`)
-- **PostgreSQL foundation (8 tables) with `ENABLE` + `FORCE ROW LEVEL SECURITY`:**
-  - `organizations`, `profiles`, `organization_members`, `organization_invitations`, `audit_logs`, `performance_dimensions`, `skills`, `member_skills`
-  - Last active `founder_admin` lockout safeguard & automatic audit logging triggers
-  - Private `avatars` Storage bucket (PNG/JPEG/WebP, max 5 MB, signature check, signed URLs)
-- **Live Phase 1 UI:**
-  - Responsive app shell (collapsible desktop sidebar, mobile drawer, header user menu, org context, loading/empty/error states)
-  - `/login`, `/forgot-password`, `/reset-password`, `/invite/[token]`
-  - `/overview` (Phase 1 foundation dashboard)
-  - `/team` & `/team/[userId]` (searchable team directory by role & skill)
-  - `/my/profile` (profile editor, private avatar upload, skills & learning interests)
-  - `/settings` & `/settings/admin` (Founder/Admin invitations, member roles/deactivation, org cadence settings, audit log)
-  - Clean phase-gated placeholders for Projects, My Tasks, Activity Feed, Work Journal, Knowledge Hub, Learning & Dev, Meetings & Sessions, Performance, My Goals, and My Private Notes
 
 ## Documentation
 

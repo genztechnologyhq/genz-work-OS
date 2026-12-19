@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, Loader2, Lock, Users } from 'lucide-react';
+import { Check, ChevronDown, Loader2, Lock, Users } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -33,6 +32,7 @@ import {
   type JournalEntryType,
   type JournalVisibility,
 } from '@/lib/auth/permissions';
+import { cn } from '@/lib/utils';
 
 interface JournalEntryDialogProps {
   open: boolean;
@@ -72,7 +72,14 @@ export function JournalEntryDialog({
     initialEntry?.visibility ?? 'managers',
   );
   const [showMore, setShowMore] = useState(
-    Boolean(initialEntry?.remaining || initialEntry?.nextSteps || initialEntry?.learned),
+    Boolean(
+      initialEntry?.accomplished ||
+      initialEntry?.blockers ||
+      initialEntry?.remaining ||
+      initialEntry?.nextSteps ||
+      initialEntry?.learned ||
+      initialEntry?.taskId,
+    ),
   );
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'offline'>('idle');
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -83,7 +90,6 @@ export function JournalEntryDialog({
     return tasks.filter((t) => t.projectId === projectId);
   }, [tasks, projectId]);
 
-  // Debounced autosave draft (only when creating/editing a draft — never silently modifies submitted entries!)
   useEffect(() => {
     if (!open || !isDirtyRef.current) return;
     if (initialEntry?.status === 'submitted') return;
@@ -196,8 +202,8 @@ export function JournalEntryDialog({
         targetStatus === 'draft'
           ? 'Draft saved privately.'
           : visibility === 'team'
-            ? 'Journal entry shared with the team!'
-            : 'Journal entry submitted.',
+            ? 'Shared with the team.'
+            : 'Work logged.',
       );
       onOpenChange(false);
       router.refresh();
@@ -206,76 +212,53 @@ export function JournalEntryDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto">
-        <DialogHeader>
-          <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
-            <DialogTitle>{initialEntry ? 'Edit work journal entry' : 'Log daily work'}</DialogTitle>
-            <span className="text-muted-foreground inline-flex items-center gap-1 text-[11px]">
-              {saveState === 'saving' ? (
-                <>
-                  <Loader2 className="size-3 animate-spin" />
-                  Autosaving...
-                </>
-              ) : saveState === 'saved' ? (
-                <>
-                  <Check className="text-emerald-600 size-3" />
-                  Draft saved privately
-                </>
-              ) : saveState === 'offline' ? (
-                'Saved locally (offline)'
-              ) : (
-                'Takes ~3 minutes'
-              )}
-            </span>
+      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto p-6">
+        <DialogHeader className="pr-8">
+          <div className="flex items-center gap-2.5">
+            <DialogTitle className="font-display text-lg font-extrabold tracking-[-0.03em]">
+              {initialEntry ? 'Edit entry' : 'Log work'}
+            </DialogTitle>
+            {saveState === 'saving' ? (
+              <span className="text-genz-muted inline-flex items-center gap-1 text-[11px]">
+                <Loader2 className="size-3 animate-spin" />
+                Saving…
+              </span>
+            ) : saveState === 'saved' ? (
+              <span className="inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400">
+                <Check className="size-3" />
+                Draft saved
+              </span>
+            ) : saveState === 'offline' ? (
+              <span className="text-genz-muted text-[11px]">Saved locally</span>
+            ) : null}
           </div>
-          <DialogDescription>
-            Document tasks, research, debugging, meetings, or exploration. Drafts stay private until
-            you submit.
+          <DialogDescription className="text-xs">
+            Write a quick update in under a minute. Everything else is optional.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="space-y-1">
-              <Label htmlFor="j-date" className="text-xs">
-                Date
-              </Label>
-              <Input
-                id="j-date"
-                type="date"
-                value={entryDate}
-                onChange={(e) => {
-                  markDirty();
-                  setEntryDate(e.target.value);
-                }}
-                className="h-8 text-xs"
-              />
-            </div>
+          {/* Primary single input */}
+          <div className="space-y-1.5">
+            <Label htmlFor="j-worked" className="sr-only">
+              What did you work on?
+            </Label>
+            <Textarea
+              id="j-worked"
+              autoFocus
+              value={workedOn}
+              onChange={(e) => {
+                markDirty();
+                setWorkedOn(e.target.value);
+              }}
+              placeholder="What did you work on today?"
+              className="min-h-28 resize-none text-sm leading-relaxed"
+            />
+          </div>
 
-            <div className="space-y-1">
-              <Label className="text-xs">Entry type</Label>
-              <Select
-                value={entryType}
-                onValueChange={(v) => {
-                  markDirty();
-                  setEntryType(v as JournalEntryType);
-                }}
-              >
-                <SelectTrigger className="h-8 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {JOURNAL_ENTRY_TYPES.map((t) => (
-                    <SelectItem key={t} value={t}>
-                      {JOURNAL_ENTRY_TYPE_LABELS[t]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1">
-              <Label className="text-xs">Project (optional)</Label>
+          {/* Essential context row: Project + Date */}
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-5">
+            <div className="sm:col-span-3">
               <Select
                 value={projectId}
                 onValueChange={(v) => {
@@ -284,11 +267,11 @@ export function JournalEntryDialog({
                   setTaskId('none');
                 }}
               >
-                <SelectTrigger className="h-8 text-xs">
-                  <SelectValue />
+                <SelectTrigger className="h-9 text-xs" aria-label="Project">
+                  <SelectValue placeholder="No project" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">General / No project</SelectItem>
+                  <SelectItem value="none">No project (general)</SelectItem>
                   {projects.map((p) => (
                     <SelectItem key={p.id} value={p.id}>
                       {p.code} · {p.name}
@@ -297,170 +280,205 @@ export function JournalEntryDialog({
                 </SelectContent>
               </Select>
             </div>
-
-            <div className="space-y-1">
-              <Label className="text-xs">Task (optional)</Label>
-              <Select
-                value={taskId}
-                onValueChange={(v) => {
-                  markDirty();
-                  setTaskId(v);
-                }}
-              >
-                <SelectTrigger className="h-8 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">None</SelectItem>
-                  {filteredTasks.map((t) => (
-                    <SelectItem key={t.id} value={t.id}>
-                      {t.taskKey} · {t.title}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="j-worked">What I worked on *</Label>
-            <Textarea
-              id="j-worked"
-              value={workedOn}
-              onChange={(e) => {
-                markDirty();
-                setWorkedOn(e.target.value);
-              }}
-              placeholder="Concise bullets on what you focused on..."
-              className="min-h-20"
-            />
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="j-accomplished">What I accomplished</Label>
-              <Textarea
-                id="j-accomplished"
-                value={accomplished}
+            <div className="sm:col-span-2">
+              <Input
+                id="j-date"
+                type="date"
+                aria-label="Date"
+                value={entryDate}
                 onChange={(e) => {
                   markDirty();
-                  setAccomplished(e.target.value);
+                  setEntryDate(e.target.value);
                 }}
-                placeholder="Completed outcomes, PRs, decisions..."
-                className="min-h-20"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="j-blockers">Challenges or blockers</Label>
-              <Textarea
-                id="j-blockers"
-                value={blockers}
-                onChange={(e) => {
-                  markDirty();
-                  setBlockers(e.target.value);
-                }}
-                placeholder="Anything slowing progress or needing help?"
-                className="min-h-20"
+                className="h-9 text-xs"
               />
             </div>
           </div>
 
+          {/* Progressive disclosure toggle for optional fields */}
           <button
             type="button"
             onClick={() => setShowMore((prev) => !prev)}
-            className="text-brand cursor-pointer text-xs font-medium hover:underline"
+            className="text-genz-accent hover:text-genz-accent-hover inline-flex cursor-pointer items-center gap-1 text-xs font-medium transition-[color] duration-150 ease-out"
           >
-            {showMore
-              ? 'Hide optional reflection fields'
-              : '+ Add what remains, what I learned & next steps'}
+            <ChevronDown
+              className={cn(
+                'size-3.5 transition-transform duration-150 ease-out',
+                showMore && 'rotate-180',
+              )}
+            />
+            {showMore ? 'Hide details' : 'Add details (wins, blockers, task, files)'}
           </button>
 
           {showMore ? (
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="j-remaining" className="text-xs">
-                  What remains
-                </Label>
-                <Textarea
-                  id="j-remaining"
-                  value={remaining}
-                  onChange={(e) => {
-                    markDirty();
-                    setRemaining(e.target.value);
-                  }}
-                  className="min-h-20 text-xs"
-                />
+            <div className="border-genz-border-subtle bg-genz-stone/40 space-y-3 rounded-2xl border p-4">
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Type</Label>
+                  <Select
+                    value={entryType}
+                    onValueChange={(v) => {
+                      markDirty();
+                      setEntryType(v as JournalEntryType);
+                    }}
+                  >
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {JOURNAL_ENTRY_TYPES.map((t) => (
+                        <SelectItem key={t} value={t}>
+                          {JOURNAL_ENTRY_TYPE_LABELS[t]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Linked task</Label>
+                  <Select
+                    value={taskId}
+                    onValueChange={(v) => {
+                      markDirty();
+                      setTaskId(v);
+                    }}
+                  >
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">None</SelectItem>
+                      {filteredTasks.map((t) => (
+                        <SelectItem key={t.id} value={t.id}>
+                          {t.taskKey} · {t.title}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="j-learned" className="text-xs">
-                  What I learned
-                </Label>
-                <Textarea
-                  id="j-learned"
-                  value={learned}
-                  onChange={(e) => {
-                    markDirty();
-                    setLearned(e.target.value);
-                  }}
-                  className="min-h-20 text-xs"
-                />
+
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label htmlFor="j-accomplished" className="text-[11px]">
+                    Done / wins
+                  </Label>
+                  <Textarea
+                    id="j-accomplished"
+                    value={accomplished}
+                    onChange={(e) => {
+                      markDirty();
+                      setAccomplished(e.target.value);
+                    }}
+                    placeholder="Completed outcomes, PRs..."
+                    className="min-h-18 text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="j-blockers" className="text-[11px]">
+                    Blockers
+                  </Label>
+                  <Textarea
+                    id="j-blockers"
+                    value={blockers}
+                    onChange={(e) => {
+                      markDirty();
+                      setBlockers(e.target.value);
+                    }}
+                    placeholder="Anything stuck?"
+                    className="min-h-18 text-xs"
+                  />
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="j-next" className="text-xs">
-                  Next steps
-                </Label>
-                <Textarea
-                  id="j-next"
-                  value={nextSteps}
-                  onChange={(e) => {
-                    markDirty();
-                    setNextSteps(e.target.value);
-                  }}
-                  className="min-h-20 text-xs"
-                />
+
+              <div className="grid gap-2.5 sm:grid-cols-3">
+                <div className="space-y-1">
+                  <Label htmlFor="j-remaining" className="text-[11px]">
+                    Remaining
+                  </Label>
+                  <Textarea
+                    id="j-remaining"
+                    value={remaining}
+                    onChange={(e) => {
+                      markDirty();
+                      setRemaining(e.target.value);
+                    }}
+                    className="min-h-16 text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="j-learned" className="text-[11px]">
+                    Learned
+                  </Label>
+                  <Textarea
+                    id="j-learned"
+                    value={learned}
+                    onChange={(e) => {
+                      markDirty();
+                      setLearned(e.target.value);
+                    }}
+                    className="min-h-16 text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="j-next" className="text-[11px]">
+                    Next steps
+                  </Label>
+                  <Textarea
+                    id="j-next"
+                    value={nextSteps}
+                    onChange={(e) => {
+                      markDirty();
+                      setNextSteps(e.target.value);
+                    }}
+                    className="min-h-16 text-xs"
+                  />
+                </div>
               </div>
+
+              {savedId ? (
+                <div className="border-genz-border-subtle border-t pt-3">
+                  <AttachmentsPanel
+                    entityType="work_journal"
+                    entityId={savedId}
+                    attachments={initialEntry?.attachments ?? []}
+                    canEdit
+                    onChanged={() => router.refresh()}
+                  />
+                </div>
+              ) : (
+                <p className="text-genz-muted text-[11px]">
+                  Files &amp; links unlock once draft autosaves.
+                </p>
+              )}
             </div>
           ) : null}
 
-          {savedId ? (
-            <div className="border-t pt-3">
-              <AttachmentsPanel
-                entityType="work_journal"
-                entityId={savedId}
-                attachments={initialEntry?.attachments ?? []}
-                canEdit
-                onChanged={() => router.refresh()}
-              />
-            </div>
-          ) : (
-            <p className="text-muted-foreground text-[11px]">
-              Tip: Save draft or type a line to autosave, then attach evidence files or links.
-            </p>
-          )}
-
-          <div className="space-y-1.5 border-t pt-3">
-            <Label className="text-xs">Visibility when submitted</Label>
-            <div className="grid gap-2 sm:grid-cols-2">
+          {/* Clean single-row footer: Visibility pill left · Actions right */}
+          <div className="border-genz-border-subtle flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+            <div
+              role="group"
+              aria-label="Visibility when submitted"
+              className="bg-genz-stone border-genz-border-subtle inline-flex items-center rounded-full border p-0.5"
+            >
               <button
                 type="button"
                 onClick={() => {
                   markDirty();
                   setVisibility('managers');
                 }}
-                className={
+                className={cn(
+                  'inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition-[background-color,color] duration-150 ease-out',
                   visibility === 'managers'
-                    ? 'border-primary bg-primary/5 flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-left text-xs'
-                    : 'hover:bg-accent flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-left text-xs'
-                }
+                    ? 'bg-genz-surface text-genz-dark-text'
+                    : 'text-genz-muted hover:text-genz-dark-text',
+                )}
+                title="Visible to you, Founder/PM, and lead of the linked project"
               >
-                <Lock className="mt-0.5 size-4 shrink-0" />
-                <div>
-                  <div className="font-semibold">Managers &amp; Project Lead</div>
-                  <div className="text-muted-foreground mt-0.5">
-                    Visible to you, Founder/PM, and lead of the linked project.
-                  </div>
-                </div>
+                <Lock className="size-3" />
+                Managers
               </button>
               <button
                 type="button"
@@ -468,42 +486,45 @@ export function JournalEntryDialog({
                   markDirty();
                   setVisibility('team');
                 }}
-                className={
+                className={cn(
+                  'inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition-[background-color,color] duration-150 ease-out',
                   visibility === 'team'
-                    ? 'border-primary bg-primary/5 flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-left text-xs'
-                    : 'hover:bg-accent flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-left text-xs'
-                }
+                    ? 'bg-genz-surface text-genz-dark-text'
+                    : 'text-genz-muted hover:text-genz-dark-text',
+                )}
+                title="Shared with GenZ team & Activity Feed"
               >
-                <Users className="mt-0.5 size-4 shrink-0" />
-                <div>
-                  <div className="font-semibold">Share with team</div>
-                  <div className="text-muted-foreground mt-0.5">
-                    Visible across GenZ and highlights once in the Activity Feed.
-                  </div>
-                </div>
+                <Users className="size-3" />
+                Team
               </button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {initialEntry?.status !== 'submitted' ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleSave('draft')}
+                  disabled={isPending}
+                >
+                  Save draft
+                </Button>
+              ) : null}
+              <Button
+                size="sm"
+                onClick={() => handleSave('submitted')}
+                disabled={isPending || !workedOn.trim()}
+              >
+                {isPending ? <Loader2 className="size-3.5 animate-spin" /> : null}
+                {initialEntry?.status === 'submitted'
+                  ? 'Update'
+                  : visibility === 'team'
+                    ? 'Share'
+                    : 'Submit'}
+              </Button>
             </div>
           </div>
         </div>
-
-        <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>
-            Cancel
-          </Button>
-          {initialEntry?.status !== 'submitted' ? (
-            <Button variant="secondary" onClick={() => handleSave('draft')} disabled={isPending}>
-              Save draft
-            </Button>
-          ) : null}
-          <Button onClick={() => handleSave('submitted')} disabled={isPending || !workedOn.trim()}>
-            {isPending ? <Loader2 className="size-4 animate-spin" /> : null}
-            {initialEntry?.status === 'submitted'
-              ? 'Update entry'
-              : visibility === 'team'
-                ? 'Submit & share'
-                : 'Submit entry'}
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

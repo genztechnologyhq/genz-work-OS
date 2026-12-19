@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2 } from 'lucide-react';
+import { ChevronDown, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { RichTextEditor } from '@/components/editor/rich-text-editor';
@@ -40,6 +40,7 @@ import {
 } from '@/lib/auth/permissions';
 import { deriveProjectCode } from '@/lib/files';
 import { EMPTY_TIPTAP_DOC, type TipTapNode } from '@/lib/tiptap';
+import { cn } from '@/lib/utils';
 
 interface ProjectFormDialogProps {
   open: boolean;
@@ -56,6 +57,7 @@ export function ProjectFormDialog({
 }: ProjectFormDialogProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [showMore, setShowMore] = useState(false);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [codeEdited, setCodeEdited] = useState(false);
@@ -82,6 +84,7 @@ export function ProjectFormDialog({
     setStartDate('');
     setTargetDate('');
     setSelectedMemberIds([]);
+    setShowMore(false);
   };
 
   const toggleMember = (userId: string) => {
@@ -122,20 +125,25 @@ export function ProjectFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto p-6">
         <DialogHeader>
-          <DialogTitle>Create project</DialogTitle>
-          <DialogDescription>
-            Internal products (like AgriX), client engagements, or research initiatives.
+          <DialogTitle className="font-display text-lg font-extrabold tracking-[-0.03em]">
+            New project
+          </DialogTitle>
+          <DialogDescription className="text-xs">
+            Start quickly with a name and type — configure dates and team anytime.
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="proj-name">Project name</Label>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <div className="space-y-1 sm:col-span-2">
+              <Label htmlFor="proj-name" className="text-[11px]">
+                Name
+              </Label>
               <Input
                 id="proj-name"
+                autoFocus
                 value={name}
                 onChange={(e) => {
                   setName(e.target.value);
@@ -145,8 +153,10 @@ export function ProjectFormDialog({
                 required
               />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="proj-code">Key code</Label>
+            <div className="space-y-1">
+              <Label htmlFor="proj-code" className="text-[11px]">
+                Key
+              </Label>
               <Input
                 id="proj-code"
                 value={code}
@@ -166,149 +176,178 @@ export function ProjectFormDialog({
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <Label>Description</Label>
-            <RichTextEditor
-              value={description}
-              onChange={setDescription}
-              placeholder="Goals, scope, deliverables, and context..."
-              minHeightClass="min-h-24"
+          <div className="space-y-1">
+            <Label className="text-[11px]">Type</Label>
+            <Select value={projectType} onValueChange={(v) => setProjectType(v as ProjectType)}>
+              <SelectTrigger className="h-9 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PROJECT_TYPES.map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {PROJECT_TYPE_LABELS[t]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowMore((prev) => !prev)}
+            className="text-genz-accent hover:text-genz-accent-hover inline-flex cursor-pointer items-center gap-1 text-xs font-medium transition-[color] duration-150 ease-out"
+          >
+            <ChevronDown
+              className={cn(
+                'size-3.5 transition-transform duration-150 ease-out',
+                showMore && 'rotate-180',
+              )}
             />
-          </div>
+            {showMore ? 'Hide details' : 'More options (description, dates, visibility, team)'}
+          </button>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="space-y-1.5">
-              <Label>Type</Label>
-              <Select value={projectType} onValueChange={(v) => setProjectType(v as ProjectType)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {PROJECT_TYPES.map((t) => (
-                    <SelectItem key={t} value={t}>
-                      {PROJECT_TYPE_LABELS[t]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+          {showMore ? (
+            <div className="border-genz-border-subtle bg-genz-stone/40 space-y-3 rounded-2xl border p-4">
+              <div className="space-y-1">
+                <Label className="text-[11px]">Description</Label>
+                <RichTextEditor
+                  value={description}
+                  onChange={setDescription}
+                  placeholder="Goals, scope, context..."
+                  minHeightClass="min-h-20"
+                />
+              </div>
 
-            <div className="space-y-1.5">
-              <Label>Status</Label>
-              <Select value={status} onValueChange={(v) => setStatus(v as ProjectStatus)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {PROJECT_STATUSES.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {PROJECT_STATUS_LABELS[s]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Status</Label>
+                  <Select value={status} onValueChange={(v) => setStatus(v as ProjectStatus)}>
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PROJECT_STATUSES.map((s) => (
+                        <SelectItem key={s} value={s}>
+                          {PROJECT_STATUS_LABELS[s]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
 
-            <div className="space-y-1.5">
-              <Label>Priority</Label>
-              <Select value={priority} onValueChange={(v) => setPriority(v as WorkPriority)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {WORK_PRIORITIES.map((p) => (
-                    <SelectItem key={p} value={p}>
-                      {WORK_PRIORITY_LABELS[p]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Priority</Label>
+                  <Select value={priority} onValueChange={(v) => setPriority(v as WorkPriority)}>
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {WORK_PRIORITIES.map((p) => (
+                        <SelectItem key={p} value={p}>
+                          {WORK_PRIORITY_LABELS[p]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
 
-            <div className="space-y-1.5">
-              <Label>Visibility</Label>
-              <Select
-                value={visibility}
-                onValueChange={(v) => setVisibility(v as ProjectVisibility)}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="org">Whole team</SelectItem>
-                  <SelectItem value="restricted">Members only</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Visibility</Label>
+                  <Select
+                    value={visibility}
+                    onValueChange={(v) => setVisibility(v as ProjectVisibility)}
+                  >
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="org">Whole team</SelectItem>
+                      <SelectItem value="restricted">Members only</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="space-y-1.5">
-              <Label>Project manager</Label>
-              <Select value={managerId} onValueChange={setManagerId}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {teamMembers.map((m) => (
-                    <SelectItem key={m.userId} value={m.userId}>
-                      {m.fullName}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="proj-start">Start date</Label>
-              <Input
-                id="proj-start"
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="proj-target">Target completion</Label>
-              <Input
-                id="proj-target"
-                type="date"
-                value={targetDate}
-                onChange={(e) => setTargetDate(e.target.value)}
-              />
-            </div>
-          </div>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Manager</Label>
+                  <Select value={managerId} onValueChange={setManagerId}>
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {teamMembers.map((m) => (
+                        <SelectItem key={m.userId} value={m.userId}>
+                          {m.fullName}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="proj-start" className="text-[11px]">
+                    Start
+                  </Label>
+                  <Input
+                    id="proj-start"
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="h-9 text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="proj-target" className="text-[11px]">
+                    Target
+                  </Label>
+                  <Input
+                    id="proj-target"
+                    type="date"
+                    value={targetDate}
+                    onChange={(e) => setTargetDate(e.target.value)}
+                    className="h-9 text-xs"
+                  />
+                </div>
+              </div>
 
-          <div className="space-y-1.5">
-            <Label>Initial team members</Label>
-            <div className="flex flex-wrap gap-1.5 rounded-md border p-2.5">
-              {teamMembers
-                .filter((m) => m.userId !== managerId)
-                .map((m) => {
-                  const active = selectedMemberIds.includes(m.userId);
-                  return (
-                    <button
-                      key={m.userId}
-                      type="button"
-                      onClick={() => toggleMember(m.userId)}
-                      className={
-                        active
-                          ? 'bg-primary text-primary-foreground cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium'
-                          : 'bg-secondary text-secondary-foreground hover:bg-accent cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium'
-                      }
-                    >
-                      {m.fullName}
-                    </button>
-                  );
-                })}
+              <div className="space-y-1">
+                <Label className="text-[11px]">Team members</Label>
+                <div className="flex flex-wrap gap-1.5">
+                  {teamMembers
+                    .filter((m) => m.userId !== managerId)
+                    .map((m) => {
+                      const active = selectedMemberIds.includes(m.userId);
+                      return (
+                        <button
+                          key={m.userId}
+                          type="button"
+                          onClick={() => toggleMember(m.userId)}
+                          className={
+                            active
+                              ? 'bg-genz-cta cursor-pointer rounded-full px-2.5 py-1 text-xs font-medium text-white'
+                              : 'bg-genz-surface border-genz-border-subtle text-genz-body-secondary hover:border-genz-border-lavender cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium'
+                          }
+                        >
+                          {m.fullName}
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
             </div>
-          </div>
+          ) : null}
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>
+          <DialogFooter className="border-genz-border-subtle border-t pt-4">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => onOpenChange(false)}
+              disabled={isPending}
+            >
               Cancel
             </Button>
-            <Button type="submit" disabled={isPending || !name.trim() || !code.trim()}>
-              {isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+            <Button type="submit" size="sm" disabled={isPending || !name.trim() || !code.trim()}>
+              {isPending ? <Loader2 className="size-3.5 animate-spin" /> : null}
               Create project
             </Button>
           </DialogFooter>

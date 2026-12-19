@@ -7,6 +7,7 @@ import {
   CalendarCheck2,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Lightbulb,
   Loader2,
@@ -138,6 +139,7 @@ export function SessionsClient({
   const [sPresenterId, setSPresenterId] = useState('none');
   const [sTopicSummary, setSTopicSummary] = useState('');
   const [sAgenda, setSAgenda] = useState('');
+  const [showSessionMore, setShowSessionMore] = useState(false);
 
   // Create suggestion form state
   const [sugType, setSugType] = useState<SuggestionType>('internal_topic');
@@ -804,72 +806,99 @@ export function SessionsClient({
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label>Presenter (optional)</Label>
-                <Select value={sPresenterId} onValueChange={setSPresenterId}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="None" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">No presenter</SelectItem>
-                    {teamMembers.map((m) => (
-                      <SelectItem key={m.userId} value={m.userId}>
-                        {m.fullName}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+            <button
+              type="button"
+              onClick={() => setShowSessionMore((prev) => !prev)}
+              className="text-genz-accent hover:text-genz-accent-hover inline-flex cursor-pointer items-center gap-1 text-xs font-medium transition-[color] duration-150 ease-out"
+            >
+              <ChevronDown
+                className={cn(
+                  'size-3.5 transition-transform duration-150 ease-out',
+                  showSessionMore && 'rotate-180',
+                )}
+              />
+              {showSessionMore ? 'Hide details' : 'More details (presenter, project, link, agenda)'}
+            </button>
+
+            {showSessionMore ? (
+              <div className="border-genz-border-subtle bg-genz-stone/40 space-y-3 rounded-2xl border p-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label className="text-[11px]">Presenter (optional)</Label>
+                    <Select value={sPresenterId} onValueChange={setSPresenterId}>
+                      <SelectTrigger className="h-9 text-xs">
+                        <SelectValue placeholder="None" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">No presenter</SelectItem>
+                        {teamMembers.map((m) => (
+                          <SelectItem key={m.userId} value={m.userId}>
+                            {m.fullName}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[11px]">Project (optional)</Label>
+                    <Select value={sProjectId} onValueChange={setSProjectId}>
+                      <SelectTrigger className="h-9 text-xs">
+                        <SelectValue placeholder="Org-wide" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Org-wide</SelectItem>
+                        {projects.map((p) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            {p.code} · {p.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="sess-loc" className="text-[11px]">
+                    Location or meeting link
+                  </Label>
+                  <Input
+                    id="sess-loc"
+                    value={sLocation}
+                    onChange={(e) => setSLocation(e.target.value)}
+                    placeholder="https://meet.google.com/... or Addis office"
+                    className="h-9 text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="sess-summary" className="text-[11px]">
+                    Topic summary
+                  </Label>
+                  <Textarea
+                    id="sess-summary"
+                    rows={2}
+                    value={sTopicSummary}
+                    onChange={(e) => setSTopicSummary(e.target.value)}
+                    placeholder="What will the team walk away knowing?"
+                    className="min-h-16 text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="sess-agenda" className="text-[11px]">
+                    Agenda (optional)
+                  </Label>
+                  <Textarea
+                    id="sess-agenda"
+                    rows={2}
+                    value={sAgenda}
+                    onChange={(e) => setSAgenda(e.target.value)}
+                    placeholder="1. Context & demos&#10;2. Decisions&#10;3. Next steps"
+                    className="min-h-16 text-xs"
+                  />
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label>Project (optional)</Label>
-                <Select value={sProjectId} onValueChange={setSProjectId}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Org-wide" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Org-wide</SelectItem>
-                    {projects.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.code} · {p.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="sess-loc">Location or meeting link</Label>
-              <Input
-                id="sess-loc"
-                value={sLocation}
-                onChange={(e) => setSLocation(e.target.value)}
-                placeholder="https://meet.google.com/... or Addis office"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="sess-summary">Topic summary</Label>
-              <Textarea
-                id="sess-summary"
-                rows={2}
-                value={sTopicSummary}
-                onChange={(e) => setSTopicSummary(e.target.value)}
-                placeholder="What will the team walk away knowing?"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="sess-agenda">Agenda (optional)</Label>
-              <Textarea
-                id="sess-agenda"
-                rows={3}
-                value={sAgenda}
-                onChange={(e) => setSAgenda(e.target.value)}
-                placeholder="1. Context & demos&#10;2. Decisions&#10;3. Next steps"
-              />
-            </div>
+            ) : null}
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setNewSessionOpen(false)}>
