@@ -15,15 +15,19 @@ export function EmptyState({ icon: Icon, title, description, action, className }
   return (
     <div
       className={cn(
-        'bg-card flex flex-col items-center justify-center rounded-xl border border-dashed px-6 py-14 text-center',
+        'bg-genz-surface border-genz-border-lavender/70 flex flex-col items-center justify-center rounded-[20px] border border-dashed px-6 py-14 text-center',
         className,
       )}
     >
-      <div className="bg-secondary text-muted-foreground mb-4 flex size-11 items-center justify-center rounded-lg border">
+      <div className="bg-brand-soft border-genz-border-lavender text-genz-accent mb-4 flex size-11 items-center justify-center rounded-xl border">
         <Icon className="size-5" aria-hidden="true" />
       </div>
-      <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
-      <p className="text-muted-foreground mt-1.5 max-w-md text-sm leading-relaxed">{description}</p>
+      <h3 className="font-display text-genz-dark-text text-sm font-bold tracking-[-0.02em]">
+        {title}
+      </h3>
+      <p className="text-genz-body-secondary mt-1.5 max-w-md text-sm leading-relaxed">
+        {description}
+      </p>
       {action ? <div className="mt-5">{action}</div> : null}
     </div>
   );

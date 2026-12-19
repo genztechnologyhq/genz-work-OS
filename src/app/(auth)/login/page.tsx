@@ -20,9 +20,15 @@ export default async function LoginPage({
 
   return (
     <div className="space-y-5">
-      <div className="space-y-1 text-center">
-        <h1 className="text-xl font-semibold tracking-tight">Sign in to GenZ Work OS</h1>
-        <p className="text-muted-foreground text-sm">Work. Document. Learn. Grow.</p>
+      <div className="space-y-1.5 text-left">
+        <div className="text-genz-accent font-mono text-[11px] font-semibold tracking-[0.14em] uppercase">
+          Member Access
+        </div>
+        <h1 className="font-display text-genz-dark-text text-2xl font-extrabold tracking-[-0.035em]">
+          Sign in to{' '}
+          <span className="font-serif text-genz-accent font-normal italic">GenZ Work OS</span>
+        </h1>
+        <p className="text-genz-body-secondary text-sm">Work. Document. Learn. Grow.</p>
       </div>
 
       {!configured || params.reason === 'setup' ? (

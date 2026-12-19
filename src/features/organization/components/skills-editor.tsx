@@ -168,7 +168,7 @@ export function SkillsEditor({ catalog, initialSkills }: SkillsEditorProps) {
                       className={cn(
                         'inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border px-2.5 text-xs font-medium transition-colors',
                         value.isInterest
-                          ? 'border-blue-200 bg-brand-soft text-blue-700 dark:border-blue-900 dark:text-blue-300'
+                          ? 'border-genz-border-lavender bg-brand-soft text-genz-accent'
                           : 'bg-background text-muted-foreground hover:text-foreground',
                       )}
                     >

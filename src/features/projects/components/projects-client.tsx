@@ -190,7 +190,7 @@ export function ProjectsClient({
                     </div>
                     <div className="bg-muted h-1.5 overflow-hidden rounded-full">
                       <div
-                        className="bg-primary h-full rounded-full transition-all"
+                        className="bg-genz-cta h-full rounded-full transition-[width] duration-300 ease-out"
                         style={{ width: `${pct}%` }}
                       />
                     </div>

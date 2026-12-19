@@ -329,7 +329,7 @@ export function SessionsClient({
               variant={session.sessionKind === 'friday_sharing' ? 'default' : 'outline'}
               className={
                 session.sessionKind === 'friday_sharing'
-                  ? 'bg-brand-soft text-blue-700 border-blue-200 dark:text-blue-300 dark:border-blue-900'
+                  ? 'bg-brand-soft text-genz-accent border-genz-border-lavender'
                   : undefined
               }
             >
@@ -425,7 +425,7 @@ export function SessionsClient({
           <div className="bg-muted mt-3 h-1.5 overflow-hidden rounded-full">
             <div
               className={cn(
-                'h-full rounded-full transition-all',
+                'h-full rounded-full transition-[width] duration-300 ease-out',
                 weeklyMeetingsCount >= weeklyMeetingTarget ? 'bg-emerald-500' : 'bg-primary',
               )}
               style={{ width: `${cadencePct}%` }}
@@ -616,7 +616,7 @@ export function SessionsClient({
                           className={cn(
                             'inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs transition-colors',
                             s.upvotedByMe
-                              ? 'border-blue-200 bg-brand-soft text-blue-800 dark:border-blue-900 dark:text-blue-200'
+                              ? 'border-genz-border-lavender bg-brand-soft text-genz-accent'
                               : 'bg-background text-muted-foreground hover:bg-accent',
                           )}
                         >

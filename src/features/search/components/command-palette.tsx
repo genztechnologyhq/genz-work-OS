@@ -112,7 +112,7 @@ export function CommandPalette() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="bg-muted/50 text-muted-foreground hover:bg-accent hover:text-foreground hidden h-8 cursor-pointer items-center gap-2 rounded-lg border px-2.5 text-xs transition-colors sm:inline-flex"
+        className="bg-genz-surface border-genz-border-subtle text-genz-muted hover:border-genz-border-lavender hover:text-genz-dark-text hidden h-9 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-xs transition-[border-color,color,background-color] duration-150 ease-out sm:inline-flex"
         aria-label="Search workspace"
       >
         <Search className="size-3.5" />

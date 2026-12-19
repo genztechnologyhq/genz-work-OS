@@ -68,10 +68,7 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor="password">Password</Label>
-          <Link
-            href="/forgot-password"
-            className="text-muted-foreground hover:text-foreground text-xs underline-offset-4 hover:underline"
-          >
+          <Link href="/forgot-password" className="genz-link-wipe text-[10px]">
             Forgot password?
           </Link>
         </div>
@@ -88,7 +85,7 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
         ) : null}
       </div>
 
-      <Button type="submit" className="w-full" disabled={isPending}>
+      <Button type="submit" size="lg" className="w-full" disabled={isPending}>
         {isPending ? <Loader2 className="size-4 animate-spin" /> : null}
         {isPending ? 'Signing in...' : 'Sign in'}
       </Button>

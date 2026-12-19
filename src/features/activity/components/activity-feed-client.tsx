@@ -107,7 +107,7 @@ function eventAccent(type: ActivityEventType): string {
     case 'project.status_changed':
     case 'knowledge.published':
     case 'learning.shared':
-      return 'bg-brand-soft text-blue-700 border-blue-200 dark:text-blue-300 dark:border-blue-900';
+      return 'bg-brand-soft text-genz-accent border-genz-border-lavender';
     case 'journal.published':
     case 'documentation.uploaded':
     case 'session.outcomes_published':
@@ -348,7 +348,7 @@ export function ActivityFeedClient({
         <button
           type="button"
           onClick={() => fetchFeed()}
-          className="border-blue-200 bg-brand-soft text-blue-800 dark:border-blue-900 dark:text-blue-200 flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border px-4 py-2 text-xs font-medium transition-colors hover:opacity-90"
+          className="border-genz-border-lavender bg-brand-soft text-genz-accent flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border px-4 py-2 text-xs font-medium transition-[opacity,background-color] duration-150 ease-out hover:opacity-90"
         >
           <RefreshCw className="size-3.5" />
           {newEventsCount} new update{newEventsCount === 1 ? '' : 's'} — click to load
@@ -441,7 +441,7 @@ export function ActivityFeedClient({
                               className={cn(
                                 'inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] transition-colors',
                                 existing?.reactedByMe
-                                  ? 'border-blue-200 bg-brand-soft text-blue-800 dark:border-blue-900 dark:text-blue-200'
+                                  ? 'border-genz-border-lavender bg-brand-soft text-genz-accent'
                                   : 'bg-background text-muted-foreground hover:bg-accent',
                               )}
                             >

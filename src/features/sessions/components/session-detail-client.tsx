@@ -247,7 +247,7 @@ export function SessionDetailClient({
               variant={session.sessionKind === 'friday_sharing' ? 'default' : 'outline'}
               className={
                 session.sessionKind === 'friday_sharing'
-                  ? 'bg-brand-soft text-blue-700 border-blue-200 dark:text-blue-300 dark:border-blue-900'
+                  ? 'bg-brand-soft text-genz-accent border-genz-border-lavender'
                   : undefined
               }
             >

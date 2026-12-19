@@ -170,13 +170,13 @@ export function InvitationsPanel({ invitations, orgTimezone }: InvitationsPanelP
         </form>
 
         {generatedLink ? (
-          <div className="border-blue-200 bg-brand-soft mt-5 rounded-lg border p-4 dark:border-blue-900">
-            <p className="text-sm font-medium text-blue-900 dark:text-blue-200">
+          <div className="border-genz-border-lavender bg-brand-soft mt-5 rounded-xl border p-4">
+            <p className="text-genz-dark-text text-sm font-medium">
               One-time link ready for {generatedLink.email}
             </p>
-            <p className="mt-1 text-xs text-blue-800/80 dark:text-blue-300/80">
-              Only a SHA-256 hash is stored in the database, so this link is shown once. Automated
-              email delivery can be connected in Phase 6 (Resend / SMTP).
+            <p className="text-genz-body-secondary mt-1 text-xs">
+              Only a SHA-256 hash is stored in the database, so this link is shown once. Configure
+              Resend / SMTP in Supabase Auth when you want automated email delivery.
             </p>
             <div className="mt-3 flex flex-col gap-2 sm:flex-row">
               <Input

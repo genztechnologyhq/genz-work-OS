@@ -1,7 +1,28 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme inline {
+  /* GenZ Brand Semantic Tokens */
+  --color-genz-soft-white: var(--genz-soft-white);
+  --color-genz-surface: var(--genz-surface);
+  --color-genz-stone: var(--genz-stone);
+  --color-genz-dark-text: var(--genz-dark-text);
+  --color-genz-body-secondary: var(--genz-body-secondary);
+  --color-genz-muted: var(--genz-muted);
+  --color-genz-cta: var(--genz-cta);
+  --color-genz-cta-hover: var(--genz-cta-hover);
+  --color-genz-accent: var(--genz-accent);
+  --color-genz-accent-hover: var(--genz-accent-hover);
+  --color-genz-border-subtle: var(--genz-border-subtle);
+  --color-genz-border-lavender: var(--genz-border-lavender);
+  --color-genz-ticker-bg: var(--genz-ticker-bg);
+  --color-genz-ticker-text: var(--genz-ticker-text);
+  --color-genz-error: var(--genz-error);
+  --color-genz-purple: #7d00b9;
+
+  /* shadcn / workspace aliases mapped strictly to GenZ tokens */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -28,73 +49,113 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent: var(--sidebar-accent);
 
+  /* Typography */
+  --font-display:
+    var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-sans:
     var(--font-inter), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
     Roboto, sans-serif;
+  --font-serif: var(--font-newsreader), Georgia, 'Times New Roman', serif;
   --font-mono:
     var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  /* Concentric radii */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
 }
 
+/* Light Mode — Daylight Lilac Paper */
 :root {
-  --radius: 0.5rem;
-  --background: #fafafa;
-  --foreground: #18181b;
-  --card: #ffffff;
-  --card-foreground: #18181b;
-  --popover: #ffffff;
-  --popover-foreground: #18181b;
-  --primary: #18181b;
-  --primary-foreground: #fafafa;
-  --secondary: #f4f4f5;
-  --secondary-foreground: #18181b;
-  --muted: #f4f4f5;
-  --muted-foreground: #71717a;
-  --accent: #f4f4f5;
-  --accent-foreground: #18181b;
-  --destructive: #dc2626;
-  --destructive-foreground: #fafafa;
-  --border: #e4e4e7;
-  --input: #e4e4e7;
-  --ring: #2563eb;
-  --brand: #2563eb;
-  --brand-soft: #eff6ff;
-  --sidebar: #f6f6f7;
-  --sidebar-foreground: #27272a;
-  --sidebar-border: #e4e4e7;
-  --sidebar-accent: #ebebee;
+  --radius: 1rem;
+
+  --genz-soft-white: #f7f5fa;
+  --genz-surface: #ffffff;
+  --genz-stone: #f0ecf5;
+  --genz-dark-text: #211629;
+  --genz-body-secondary: #4e3f5a;
+  --genz-muted: #786a84;
+  --genz-cta: #7d00b9;
+  --genz-cta-hover: #640094;
+  --genz-accent: #7d00b9;
+  --genz-accent-hover: #640094;
+  --genz-border-subtle: #e5dcec;
+  --genz-border-lavender: #d4c4df;
+  --genz-ticker-bg: #c99be8;
+  --genz-ticker-text: #1b1023;
+  --genz-error: #b42318;
+
+  --background: var(--genz-soft-white);
+  --foreground: var(--genz-dark-text);
+  --card: var(--genz-surface);
+  --card-foreground: var(--genz-dark-text);
+  --popover: var(--genz-surface);
+  --popover-foreground: var(--genz-dark-text);
+  --primary: var(--genz-cta);
+  --primary-foreground: #ffffff;
+  --secondary: var(--genz-stone);
+  --secondary-foreground: var(--genz-dark-text);
+  --muted: var(--genz-stone);
+  --muted-foreground: var(--genz-muted);
+  --accent: var(--genz-stone);
+  --accent-foreground: var(--genz-dark-text);
+  --destructive: var(--genz-error);
+  --destructive-foreground: #ffffff;
+  --border: var(--genz-border-subtle);
+  --input: var(--genz-border-subtle);
+  --ring: var(--genz-accent);
+  --brand: var(--genz-accent);
+  --brand-soft: #f2e8fa;
+  --sidebar: #f3eff8;
+  --sidebar-foreground: var(--genz-body-secondary);
+  --sidebar-border: var(--genz-border-subtle);
+  --sidebar-accent: #e9dff2;
 }
 
+/* Dark Mode (DEFAULT) — Nocturnal Aubergine Velvet */
 .dark {
-  --background: #09090b;
-  --foreground: #fafafa;
-  --card: #111113;
-  --card-foreground: #fafafa;
-  --popover: #111113;
-  --popover-foreground: #fafafa;
-  --primary: #fafafa;
-  --primary-foreground: #18181b;
-  --secondary: #27272a;
-  --secondary-foreground: #fafafa;
-  --muted: #1c1c1f;
-  --muted-foreground: #a1a1aa;
-  --accent: #1f1f23;
-  --accent-foreground: #fafafa;
-  --destructive: #ef4444;
-  --destructive-foreground: #fafafa;
-  --border: #27272a;
-  --input: #27272a;
-  --ring: #3b82f6;
-  --brand: #3b82f6;
-  --brand-soft: #172554;
-  --sidebar: #0e0e11;
-  --sidebar-foreground: #e4e4e7;
-  --sidebar-border: #222226;
-  --sidebar-accent: #1a1a1e;
+  --genz-soft-white: #120a19;
+  --genz-surface: #1a0f24;
+  --genz-stone: #21122e;
+  --genz-dark-text: #f6f1fc;
+  --genz-body-secondary: #d0c0df;
+  --genz-muted: #9f89b5;
+  --genz-cta: #7d00b9;
+  --genz-cta-hover: #961ad4;
+  --genz-accent: #d79bff;
+  --genz-accent-hover: #ebc7ff;
+  --genz-border-subtle: #332045;
+  --genz-border-lavender: #4a2d66;
+  --genz-ticker-bg: #261438;
+  --genz-ticker-text: #f6f1fc;
+  --genz-error: #ff7a70;
+
+  --background: var(--genz-soft-white);
+  --foreground: var(--genz-dark-text);
+  --card: var(--genz-surface);
+  --card-foreground: var(--genz-dark-text);
+  --popover: var(--genz-surface);
+  --popover-foreground: var(--genz-dark-text);
+  --primary: var(--genz-cta);
+  --primary-foreground: #ffffff;
+  --secondary: var(--genz-stone);
+  --secondary-foreground: var(--genz-dark-text);
+  --muted: var(--genz-stone);
+  --muted-foreground: var(--genz-muted);
+  --accent: #271537;
+  --accent-foreground: var(--genz-dark-text);
+  --destructive: var(--genz-error);
+  --destructive-foreground: #1b1023;
+  --border: var(--genz-border-subtle);
+  --input: var(--genz-border-subtle);
+  --ring: var(--genz-accent);
+  --brand: var(--genz-accent);
+  --brand-soft: #2a153d;
+  --sidebar: #160c1f;
+  --sidebar-foreground: var(--genz-body-secondary);
+  --sidebar-border: var(--genz-border-subtle);
+  --sidebar-accent: #261438;
 }
 
 @layer base {
@@ -107,9 +168,163 @@
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    text-rendering: optimizeLegibility;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-ring;
+  }
+}
+
+/* Signature GenZ surfaces & editorial treatments */
+.bg-pastel-wash {
+  background:
+    radial-gradient(60% 80% at 12% 20%, rgba(125, 0, 185, 0.14), transparent 60%),
+    radial-gradient(50% 70% at 88% 80%, rgba(201, 155, 232, 0.22), transparent 62%),
+    var(--genz-stone);
+}
+
+.dark .bg-pastel-wash {
+  background:
+    radial-gradient(60% 80% at 12% 20%, rgba(125, 0, 185, 0.26), transparent 62%),
+    radial-gradient(50% 70% at 88% 80%, rgba(215, 155, 255, 0.14), transparent 62%),
+    var(--genz-stone);
+}
+
+/* Subtle 60° isometric diamond facet tessellation for Auth brand canvas */
+.genz-iso-grid {
+  background-image:
+    linear-gradient(
+      30deg,
+      rgba(125, 0, 185, 0.08) 12%,
+      transparent 12.5%,
+      transparent 87%,
+      rgba(125, 0, 185, 0.08) 87.5%,
+      rgba(125, 0, 185, 0.08)
+    ),
+    linear-gradient(
+      150deg,
+      rgba(125, 0, 185, 0.08) 12%,
+      transparent 12.5%,
+      transparent 87%,
+      rgba(125, 0, 185, 0.08) 87.5%,
+      rgba(125, 0, 185, 0.08)
+    ),
+    linear-gradient(
+      30deg,
+      rgba(125, 0, 185, 0.08) 12%,
+      transparent 12.5%,
+      transparent 87%,
+      rgba(125, 0, 185, 0.08) 87.5%,
+      rgba(125, 0, 185, 0.08)
+    ),
+    linear-gradient(
+      150deg,
+      rgba(125, 0, 185, 0.08) 12%,
+      transparent 12.5%,
+      transparent 87%,
+      rgba(125, 0, 185, 0.08) 87.5%,
+      rgba(125, 0, 185, 0.08)
+    );
+  background-size: 56px 96px;
+  background-position:
+    0 0,
+    0 0,
+    28px 48px,
+    28px 48px;
+}
+
+.dark .genz-iso-grid {
+  background-image:
+    linear-gradient(
+      30deg,
+      rgba(215, 155, 255, 0.07) 12%,
+      transparent 12.5%,
+      transparent 87%,
+      rgba(215, 155, 255, 0.07) 87.5%,
+      rgba(215, 155, 255, 0.07)
+    ),
+    linear-gradient(
+      150deg,
+      rgba(215, 155, 255, 0.07) 12%,
+      transparent 12.5%,
+      transparent 87%,
+      rgba(215, 155, 255, 0.07) 87.5%,
+      rgba(215, 155, 255, 0.07)
+    ),
+    linear-gradient(
+      30deg,
+      rgba(215, 155, 255, 0.07) 12%,
+      transparent 12.5%,
+      transparent 87%,
+      rgba(215, 155, 255, 0.07) 87.5%,
+      rgba(215, 155, 255, 0.07)
+    ),
+    linear-gradient(
+      150deg,
+      rgba(215, 155, 255, 0.07) 12%,
+      transparent 12.5%,
+      transparent 87%,
+      rgba(215, 155, 255, 0.07) 87.5%,
+      rgba(215, 155, 255, 0.07)
+    );
+}
+
+/* Inline editorial action link wipe (fine pointers only) */
+.genz-link-wipe {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--genz-accent);
+  transition: color 150ms ease-out;
+}
+.genz-link-wipe:hover {
+  color: var(--genz-accent-hover);
+}
+@media (hover: hover) and (pointer: fine) {
+  .genz-link-wipe::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -2px;
+    height: 1.5px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .genz-link-wipe:hover::after {
+    transform: scaleX(1);
+  }
+}
+
+/* Theme Eclipse View Transition (respects prefers-reduced-motion) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+  z-index: 1;
+}
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

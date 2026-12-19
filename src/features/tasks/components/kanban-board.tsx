@@ -45,7 +45,7 @@ interface KanbanBoardProps {
 const COLUMN_DOT_COLORS: Record<TaskStatus, string> = {
   backlog: 'bg-zinc-400',
   todo: 'bg-slate-500',
-  in_progress: 'bg-blue-500',
+  in_progress: 'bg-genz-accent',
   in_review: 'bg-amber-500',
   blocked: 'bg-red-500',
   completed: 'bg-emerald-500',

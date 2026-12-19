@@ -173,8 +173,10 @@ export default async function OverviewPage() {
     return (
       <div className="space-y-6">
         <PageHeader
-          title={`Welcome back, ${firstName}`}
-          description={`Live workspace overview for ${ctx.organization.name}.`}
+          eyebrow="01 · Workspace Overview"
+          title="Welcome back,"
+          accentWord={firstName}
+          description={`Live workspace pulse for ${ctx.organization.name} — projects, daily journals, sessions, and review coverage.`}
           badge={<RoleBadge role={ctx.membership.role} />}
           actions={
             <>
@@ -200,7 +202,7 @@ export default async function OverviewPage() {
               <Link
                 key={kpi.label}
                 href={kpi.href}
-                className="bg-card hover:border-foreground/25 flex flex-col gap-1.5 rounded-xl border p-4 transition-colors"
+                className="bg-card hover:border-genz-border-lavender flex flex-col gap-1.5 rounded-[20px] border border-black/[0.06] p-4 transition-[border-color,background-color] duration-150 ease-out dark:border-white/[0.07]"
               >
                 <div className="text-muted-foreground flex items-center justify-between text-xs font-medium">
                   <span className="truncate">{kpi.label}</span>
@@ -275,7 +277,7 @@ export default async function OverviewPage() {
                           </div>
                           <div className="bg-muted h-1.5 overflow-hidden rounded-full">
                             <div
-                              className="bg-primary h-full rounded-full transition-all"
+                              className="bg-genz-cta h-full rounded-full transition-[width] duration-300 ease-out"
                               style={{ width: `${pct}%` }}
                             />
                           </div>
@@ -420,11 +422,11 @@ export default async function OverviewPage() {
                     <span className="font-medium">Completed tasks vs submitted journals</span>
                     <span className="flex items-center gap-2">
                       <span className="inline-flex items-center gap-1">
-                        <span className="bg-primary inline-block size-2 rounded-sm" />
+                        <span className="bg-genz-cta inline-block size-2 rounded-sm" />
                         Tasks
                       </span>
                       <span className="inline-flex items-center gap-1">
-                        <span className="inline-block size-2 rounded-sm bg-emerald-500" />
+                        <span className="bg-genz-accent inline-block size-2 rounded-sm" />
                         Journals
                       </span>
                     </span>
@@ -438,12 +440,12 @@ export default async function OverviewPage() {
                           <div className="flex h-16 items-end justify-center gap-1">
                             <div
                               title={`${w.completedTasks} completed tasks`}
-                              className="bg-primary w-3 rounded-t-sm transition-all"
+                              className="bg-genz-cta w-3 rounded-t-sm transition-[height] duration-300 ease-out"
                               style={{ height: `${Math.max(4, taskPct)}%` }}
                             />
                             <div
                               title={`${w.submittedJournals} submitted journals`}
-                              className="w-3 rounded-t-sm bg-emerald-500 transition-all"
+                              className="bg-genz-accent w-3 rounded-t-sm transition-[height] duration-300 ease-out"
                               style={{ height: `${Math.max(4, journalPct)}%` }}
                             />
                           </div>
@@ -606,8 +608,10 @@ export default async function OverviewPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`Welcome back, ${firstName}`}
-        description="Your active projects, priorities, upcoming deadlines, and recent team updates."
+        eyebrow="01 · Personal Workspace"
+        title="Welcome back,"
+        accentWord={firstName}
+        description="Your active projects, priorities, upcoming deadlines, goals, and recent team updates."
         badge={<RoleBadge role={ctx.membership.role} />}
         actions={
           <>
