@@ -46,6 +46,7 @@ interface ArticleDetailClientProps {
   canEdit: boolean;
   canDelete: boolean;
   orgTimezone: string;
+  initialEditing?: boolean;
 }
 
 export function ArticleDetailClient({
@@ -55,10 +56,11 @@ export function ArticleDetailClient({
   canEdit,
   canDelete,
   orgTimezone,
+  initialEditing = false,
 }: ArticleDetailClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(initialEditing);
   const [title, setTitle] = useState(article.title);
   const [category, setCategory] = useState<KnowledgeCategory>(article.category);
   const [projectId, setProjectId] = useState(article.projectId ?? 'none');

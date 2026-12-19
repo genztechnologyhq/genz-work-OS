@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 export default async function JournalPage({
   searchParams,
 }: {
-  searchParams: Promise<{ scope?: string }>;
+  searchParams: Promise<{ scope?: string; edit?: string }>;
 }) {
   const ctx = await requireActiveMember();
   const params = await searchParams;
@@ -56,6 +56,7 @@ export default async function JournalPage({
         currentUserId={ctx.userId}
         todayIso={getTodayIsoDateInOrgZone(ctx.organization.timezone)}
         initialScope={params.scope === 'team' ? 'team' : 'mine'}
+        initialEditId={params.edit}
       />
     </div>
   );

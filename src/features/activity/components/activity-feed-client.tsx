@@ -2,7 +2,18 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
-import { ArrowUp, ArrowUpRight, Loader2, MessageSquare, RefreshCw, Send } from 'lucide-react';
+import {
+  ArrowUp,
+  ArrowUpRight,
+  Check,
+  Loader2,
+  MessageSquare,
+  Pencil,
+  RefreshCw,
+  Send,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
 import { EmptyState } from '@/components/shared/empty-state';
@@ -19,7 +30,11 @@ import {
 import { loadMoreActivityAction, toggleReactionAction } from '@/features/activity/actions';
 import type { ActivityFeedItem, ActivityFeedPage } from '@/features/activity/queries';
 import type { PersonSummary } from '@/features/projects/queries';
-import { createCommentAction } from '@/features/tasks/actions';
+import {
+  createCommentAction,
+  deleteCommentAction,
+  updateCommentAction,
+} from '@/features/tasks/actions';
 import {
   ACTIVITY_EVENT_LABELS,
   REACTION_META,
@@ -103,6 +118,8 @@ export function ActivityFeedClient({
   const [newEventsCount, setNewEventsCount] = useState(0);
   const [openCommentsId, setOpenCommentsId] = useState<string | null>(null);
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [editingCommentDraft, setEditingCommentDraft] = useState('');
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -335,6 +352,54 @@ export function ActivityFeedClient({
     });
   };
 
+  const handleCommentUpdate = (eventId: string, commentId: string) => {
+    const body = editingCommentDraft.trim();
+    if (!body) return;
+
+    startTransition(async () => {
+      const result = await updateCommentAction({ commentId, body });
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+
+      setItems((prev) =>
+        prev.map((item) => {
+          if (item.id !== eventId) return item;
+          return {
+            ...item,
+            comments: item.comments.map((c) =>
+              c.id === commentId
+                ? { ...c, body: result.data.body, editedAt: result.data.editedAt }
+                : c,
+            ),
+          };
+        }),
+      );
+      setEditingCommentId(null);
+      setEditingCommentDraft('');
+      toast.success('Comment updated.');
+    });
+  };
+
+  const handleCommentDelete = (eventId: string, commentId: string) => {
+    startTransition(async () => {
+      const result = await deleteCommentAction(commentId);
+      if (!result.ok) {
+        toast.error(result.error.message);
+        return;
+      }
+
+      setItems((prev) =>
+        prev.map((item) => {
+          if (item.id !== eventId) return item;
+          return { ...item, comments: item.comments.filter((c) => c.id !== commentId) };
+        }),
+      );
+      toast.success('Comment deleted.');
+    });
+  };
+
   const feedList = (
     <>
       {items.length === 0 ? (
@@ -351,6 +416,14 @@ export function ActivityFeedClient({
               typeof item.metadata.task_key === 'string' ? item.metadata.task_key : null;
             const commentsOpen = openCommentsId === item.id;
             const activeDraft = commentDrafts[item.id] ?? '';
+            const isOwner = Boolean(currentUser && item.actorId === currentUser.id);
+            const editHref = isOwner
+              ? item.entityType === 'work_journal'
+                ? `/journal?edit=${item.entityId}`
+                : item.entityType === 'knowledge_article'
+                  ? `/knowledge/${item.entityId}?edit=1`
+                  : null
+              : null;
 
             return (
               <article
@@ -420,6 +493,15 @@ export function ActivityFeedClient({
                           <ArrowUpRight className="size-3" />
                         </Link>
                       ) : null}
+                      {editHref ? (
+                        <Link
+                          href={editHref}
+                          className="text-genz-muted hover:text-genz-accent inline-flex items-center gap-1 font-medium transition-[color]"
+                        >
+                          <Pencil className="size-3" />
+                          Edit
+                        </Link>
+                      ) : null}
                     </div>
 
                     {/* Social Action Bar (reactions + comment thread toggle) */}
@@ -473,29 +555,103 @@ export function ActivityFeedClient({
                     {/* Expandable Comment Thread */}
                     {commentsOpen ? (
                       <div className="border-genz-border-subtle mt-1 space-y-2.5 border-l-2 pl-3.5 pt-1">
-                        {item.comments.map((c) => (
-                          <div key={c.id} className="flex items-start gap-2 text-xs">
-                            <UserAvatar
-                              name={c.authorName}
-                              src={c.authorAvatarUrl}
-                              size="sm"
-                              className="size-6 shrink-0 text-[10px]"
-                            />
-                            <div className="bg-genz-stone/50 min-w-0 flex-1 rounded-xl px-3 py-2">
-                              <div className="flex items-baseline justify-between gap-2">
-                                <span className="text-genz-dark-text font-semibold">
-                                  {c.authorName}
-                                </span>
-                                <span className="text-genz-muted shrink-0 text-[10px] tabular-nums">
-                                  {formatRelativeTime(c.createdAt)}
-                                </span>
+                        {item.comments.map((c) => {
+                          const isMyComment = Boolean(currentUser && c.authorId === currentUser.id);
+                          const isEditingThis = editingCommentId === c.id;
+                          return (
+                            <div key={c.id} className="flex items-start gap-2 text-xs">
+                              <UserAvatar
+                                name={c.authorName}
+                                src={c.authorAvatarUrl}
+                                size="sm"
+                                className="size-6 shrink-0 text-[10px]"
+                              />
+                              <div className="bg-genz-stone/50 group min-w-0 flex-1 rounded-xl px-3 py-2">
+                                <div className="flex items-baseline justify-between gap-2">
+                                  <div className="flex min-w-0 items-baseline gap-1.5">
+                                    <span className="text-genz-dark-text truncate font-semibold">
+                                      {c.authorName}
+                                    </span>
+                                    <span className="text-genz-muted shrink-0 text-[10px] tabular-nums">
+                                      {formatRelativeTime(c.createdAt)}
+                                      {c.editedAt ? ' · edited' : ''}
+                                    </span>
+                                  </div>
+                                  {isMyComment && !isEditingThis ? (
+                                    <div className="flex shrink-0 items-center gap-1 opacity-70 transition-[opacity] group-hover:opacity-100">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setEditingCommentId(c.id);
+                                          setEditingCommentDraft(c.body);
+                                        }}
+                                        className="text-genz-muted hover:text-genz-accent cursor-pointer rounded p-0.5"
+                                        aria-label="Edit comment"
+                                      >
+                                        <Pencil className="size-3" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={isPending}
+                                        onClick={() => handleCommentDelete(item.id, c.id)}
+                                        className="text-genz-muted hover:text-genz-error cursor-pointer rounded p-0.5"
+                                        aria-label="Delete comment"
+                                      >
+                                        <Trash2 className="size-3" />
+                                      </button>
+                                    </div>
+                                  ) : null}
+                                </div>
+                                {isEditingThis ? (
+                                  <div className="mt-1.5 flex items-center gap-1.5">
+                                    <Input
+                                      autoFocus
+                                      value={editingCommentDraft}
+                                      onChange={(e) => setEditingCommentDraft(e.target.value)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Escape') {
+                                          setEditingCommentId(null);
+                                          setEditingCommentDraft('');
+                                        } else if (e.key === 'Enter' && !e.shiftKey) {
+                                          e.preventDefault();
+                                          handleCommentUpdate(item.id, c.id);
+                                        }
+                                      }}
+                                      className="h-7 text-xs"
+                                    />
+                                    <Button
+                                      type="button"
+                                      size="icon-sm"
+                                      className="size-7"
+                                      disabled={isPending || !editingCommentDraft.trim()}
+                                      onClick={() => handleCommentUpdate(item.id, c.id)}
+                                      aria-label="Save comment"
+                                    >
+                                      <Check className="size-3.5" />
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon-sm"
+                                      className="size-7"
+                                      onClick={() => {
+                                        setEditingCommentId(null);
+                                        setEditingCommentDraft('');
+                                      }}
+                                      aria-label="Cancel edit"
+                                    >
+                                      <X className="size-3.5" />
+                                    </Button>
+                                  </div>
+                                ) : (
+                                  <p className="text-genz-body-secondary mt-0.5 leading-relaxed">
+                                    {c.body}
+                                  </p>
+                                )}
                               </div>
-                              <p className="text-genz-body-secondary mt-0.5 leading-relaxed">
-                                {c.body}
-                              </p>
                             </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                         <form
                           onSubmit={(e) => handleCommentSubmit(item.id, e)}
                           className="flex items-center gap-2"

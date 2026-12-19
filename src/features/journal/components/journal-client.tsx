@@ -45,6 +45,7 @@ interface JournalClientProps {
   currentUserId: string;
   todayIso: string;
   initialScope?: 'mine' | 'team';
+  initialEditId?: string;
 }
 
 export function JournalClient({
@@ -56,16 +57,20 @@ export function JournalClient({
   currentUserId,
   todayIso,
   initialScope = 'mine',
+  initialEditId,
 }: JournalClientProps) {
   const router = useRouter();
+  const initialEditEntry = initialEditId
+    ? (myEntries.find((e) => e.id === initialEditId && e.userId === currentUserId) ?? null)
+    : null;
   const [scope, setScope] = useState<'mine' | 'team'>(initialScope);
   const [query, setQuery] = useState('');
   const [projectFilter, setProjectFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
   const [memberFilter, setMemberFilter] = useState('all');
   const [blockersOnly, setBlockersOnly] = useState(false);
-  const [editorOpen, setEditorOpen] = useState(false);
-  const [editingEntry, setEditingEntry] = useState<JournalEntryItem | null>(null);
+  const [editorOpen, setEditorOpen] = useState(Boolean(initialEditEntry));
+  const [editingEntry, setEditingEntry] = useState<JournalEntryItem | null>(initialEditEntry);
   const [deleteTarget, setDeleteTarget] = useState<JournalEntryItem | null>(null);
   const [isPending, startTransition] = useTransition();
 

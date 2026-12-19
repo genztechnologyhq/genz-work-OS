@@ -59,7 +59,10 @@ export async function saveKnowledgeArticleAction(
 
     revalidatePath('/knowledge');
     revalidatePath(`/knowledge/${data.id}`);
-    if (parsed.data.status === 'published') revalidatePath('/activity');
+    if (parsed.data.status === 'published') {
+      revalidatePath('/activity');
+      revalidatePath('/overview');
+    }
     return ok({ id: data.id });
   }
 

@@ -15,6 +15,7 @@ export type ActivityCommentPreview = {
   authorName: string;
   authorAvatarUrl: string | null;
   body: string;
+  editedAt?: string | null;
   createdAt: string;
 };
 
@@ -117,23 +118,70 @@ export async function listActivityFeed(
   const pageRows = hasMore ? rows.slice(0, limit) : rows;
   const eventIds = pageRows.map((r) => r.id);
 
-  const [{ data: profiles }, { data: projects }, { data: reactions }, { data: comments }] =
-    await Promise.all([
-      supabase.from('profiles').select('id, full_name, avatar_path'),
-      supabase.from('projects').select('id, name, code').eq('org_id', orgId),
-      supabase
-        .from('reactions')
-        .select('entity_id, user_id, reaction')
-        .eq('entity_type', 'activity_event')
-        .in('entity_id', eventIds),
-      supabase
-        .from('comments')
-        .select('id, entity_id, author_id, body, created_at, deleted_at')
-        .eq('entity_type', 'activity_event')
-        .in('entity_id', eventIds)
-        .is('deleted_at', null)
-        .order('created_at', { ascending: true }),
-    ]);
+  const journalIds = pageRows
+    .filter((r) => r.entity_type === 'work_journal')
+    .map((r) => r.entity_id);
+  const articleIds = pageRows
+    .filter((r) => r.entity_type === 'knowledge_article')
+    .map((r) => r.entity_id);
+
+  const [
+    { data: profiles },
+    { data: projects },
+    { data: reactions },
+    { data: comments },
+    liveJournalsRes,
+    liveArticlesRes,
+  ] = await Promise.all([
+    supabase.from('profiles').select('id, full_name, avatar_path'),
+    supabase.from('projects').select('id, name, code').eq('org_id', orgId),
+    supabase
+      .from('reactions')
+      .select('entity_id, user_id, reaction')
+      .eq('entity_type', 'activity_event')
+      .in('entity_id', eventIds),
+    supabase
+      .from('comments')
+      .select('id, entity_id, author_id, body, edited_at, created_at, deleted_at')
+      .eq('entity_type', 'activity_event')
+      .in('entity_id', eventIds)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: true }),
+    journalIds.length > 0
+      ? supabase.from('work_journals').select('id, worked_on, accomplished').in('id', journalIds)
+      : Promise.resolve({
+          data: [] as Array<{ id: string; worked_on: string; accomplished: string | null }>,
+        }),
+    articleIds.length > 0
+      ? supabase
+          .from('knowledge_articles')
+          .select('id, title, excerpt, search_text')
+          .in('id', articleIds)
+      : Promise.resolve({
+          data: [] as Array<{
+            id: string;
+            title: string;
+            excerpt: string | null;
+            search_text: string;
+          }>,
+        }),
+  ]);
+
+  const liveJournalMap = new Map(
+    (liveJournalsRes.data ?? []).map((j) => [
+      j.id,
+      (j.accomplished?.trim() || j.worked_on.trim()).slice(0, 180),
+    ]),
+  );
+  const liveArticleMap = new Map(
+    (liveArticlesRes.data ?? []).map((a) => [
+      a.id,
+      {
+        title: a.title,
+        excerpt: (a.excerpt?.trim() || a.search_text.trim()).slice(0, 180),
+      },
+    ]),
+  );
 
   const avatarMap = await createAvatarUrlMap(
     supabase,
@@ -170,6 +218,7 @@ export async function listActivityFeed(
       authorName: author?.fullName ?? 'Team Member',
       authorAvatarUrl: author?.avatarUrl ?? null,
       body: c.body,
+      editedAt: c.edited_at,
       createdAt: c.created_at,
     });
     commentsByEvent.set(c.entity_id, list);
@@ -189,6 +238,21 @@ export async function listActivityFeed(
     const metaProjectCode =
       typeof metadata.project_code === 'string' ? metadata.project_code : null;
 
+    const liveJournalExcerpt =
+      row.entity_type === 'work_journal' ? liveJournalMap.get(row.entity_id) : undefined;
+    const liveArticle =
+      row.entity_type === 'knowledge_article' ? liveArticleMap.get(row.entity_id) : undefined;
+    const mergedMetadata: Record<string, Json | undefined> = { ...metadata };
+    if (liveJournalExcerpt) {
+      mergedMetadata.excerpt = liveJournalExcerpt;
+    } else if (liveArticle?.excerpt) {
+      mergedMetadata.excerpt = liveArticle.excerpt;
+    }
+    const displaySummary =
+      liveArticle && row.event_type === 'knowledge.published'
+        ? `${actor?.fullName ?? row.actor_name_snapshot} published "${liveArticle.title}" in the Knowledge Hub.`
+        : row.summary;
+
     return {
       id: row.id,
       actorId: row.actor_id,
@@ -200,8 +264,8 @@ export async function listActivityFeed(
       projectCode: project?.code ?? metaProjectCode,
       entityType: row.entity_type,
       entityId: row.entity_id,
-      summary: row.summary,
-      metadata,
+      summary: displaySummary,
+      metadata: mergedMetadata,
       createdAt: row.created_at,
       href: computeEntityHref(row.entity_type, row.entity_id, row.project_id),
       reactions: reactionMap

@@ -13,11 +13,13 @@ export const metadata: Metadata = {
 
 export default async function KnowledgeArticlePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ articleId: string }>;
+  searchParams: Promise<{ edit?: string }>;
 }) {
   const ctx = await requireActiveMember();
-  const { articleId } = await params;
+  const [{ articleId }, query] = await Promise.all([params, searchParams]);
   const [article, projects] = await Promise.all([
     getKnowledgeArticleById(ctx.organization.id, articleId),
     listProjectOptions(ctx.organization.id),
@@ -40,6 +42,7 @@ export default async function KnowledgeArticlePage({
       canEdit={canEdit}
       canDelete={canDelete}
       orgTimezone={ctx.organization.timezone}
+      initialEditing={canEdit && query.edit === '1'}
     />
   );
 }

@@ -242,10 +242,7 @@ export async function deleteTaskAction(taskId: string): Promise<ActionResult<{ d
 
   if (error) return mapPostgresError(error);
   if (!data) {
-    return fail(
-      'FORBIDDEN',
-      'Only project leads, Product Managers, or Admins can delete tasks.',
-    );
+    return fail('FORBIDDEN', 'Only project leads, Product Managers, or Admins can delete tasks.');
   }
 
   revalidatePath(`/projects/${data.project_id}`);
@@ -399,6 +396,41 @@ export async function createCommentAction(
   return ok({ id: data.id });
 }
 
+export async function updateCommentAction(input: {
+  commentId: string;
+  body: string;
+}): Promise<ActionResult<{ id: string; body: string; editedAt: string }>> {
+  const ctx = await requireActiveMember();
+  const body = input.body.trim();
+  if (!/^[0-9a-f-]{36}$/i.test(input.commentId)) {
+    return fail('VALIDATION', 'Invalid comment ID.');
+  }
+  if (!body || body.length > 4000) {
+    return fail('VALIDATION', 'Comment must be between 1 and 4000 characters.');
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const editedAt = new Date().toISOString();
+  const { data, error } = await supabase
+    .from('comments')
+    .update({ body, edited_at: editedAt })
+    .eq('id', input.commentId)
+    .eq('author_id', ctx.userId)
+    .is('deleted_at', null)
+    .select('id, body, edited_at')
+    .maybeSingle();
+
+  if (error) return mapPostgresError(error);
+  if (!data) return fail('FORBIDDEN', 'You can only edit your own comments.');
+
+  revalidatePath('/activity');
+  revalidatePath('/overview');
+  revalidatePath('/projects', 'layout');
+  revalidatePath('/knowledge', 'layout');
+  revalidatePath('/sessions', 'layout');
+  return ok({ id: data.id, body: data.body, editedAt: data.edited_at ?? editedAt });
+}
+
 export async function deleteCommentAction(
   commentId: string,
 ): Promise<ActionResult<{ deleted: true }>> {
@@ -410,6 +442,7 @@ export async function deleteCommentAction(
     .eq('id', commentId);
   if (error) return mapPostgresError(error);
   revalidatePath('/activity');
+  revalidatePath('/overview');
   revalidatePath('/projects', 'layout');
   revalidatePath('/knowledge', 'layout');
   revalidatePath('/sessions', 'layout');
