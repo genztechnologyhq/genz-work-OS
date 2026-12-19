@@ -27,8 +27,17 @@ interface TeamDirectoryClientProps {
 export function TeamDirectoryClient({ members, isAdmin }: TeamDirectoryClientProps) {
   const [query, setQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('all');
+  const [departmentFilter, setDepartmentFilter] = useState<string>('all');
   const [skillFilter, setSkillFilter] = useState<string>('all');
   const [showInactive, setShowInactive] = useState(false);
+
+  const availableDepartments = useMemo(() => {
+    const names = new Set<string>();
+    for (const member of members) {
+      if (member.department?.trim()) names.add(member.department.trim());
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+  }, [members]);
 
   const availableSkills = useMemo(() => {
     const names = new Set<string>();
@@ -45,6 +54,9 @@ export function TeamDirectoryClient({ members, isAdmin }: TeamDirectoryClientPro
     return members.filter((member) => {
       if (!showInactive && member.status !== 'active') return false;
       if (roleFilter !== 'all' && member.role !== roleFilter) return false;
+      if (departmentFilter !== 'all' && (member.department?.trim() || '') !== departmentFilter) {
+        return false;
+      }
       if (skillFilter !== 'all' && !member.skills.some((s) => s.name === skillFilter)) return false;
       if (!needle) return true;
 
@@ -63,7 +75,7 @@ export function TeamDirectoryClient({ members, isAdmin }: TeamDirectoryClientPro
 
       return haystack.includes(needle);
     });
-  }, [members, query, roleFilter, skillFilter, showInactive]);
+  }, [members, query, roleFilter, departmentFilter, skillFilter, showInactive]);
 
   const inactiveCount = useMemo(
     () => members.filter((m) => m.status === 'deactivated').length,
@@ -86,6 +98,22 @@ export function TeamDirectoryClient({ members, isAdmin }: TeamDirectoryClientPro
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {availableDepartments.length > 0 ? (
+            <Select value={departmentFilter} onValueChange={setDepartmentFilter}>
+              <SelectTrigger className="w-40" aria-label="Filter by team">
+                <SelectValue placeholder="All teams" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All teams</SelectItem>
+                {availableDepartments.map((dept) => (
+                  <SelectItem key={dept} value={dept}>
+                    {dept}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : null}
+
           <Select value={roleFilter} onValueChange={setRoleFilter}>
             <SelectTrigger className="w-44" aria-label="Filter by role">
               <SelectValue placeholder="All roles" />
@@ -144,7 +172,7 @@ export function TeamDirectoryClient({ members, isAdmin }: TeamDirectoryClientPro
             <Link
               key={member.memberId}
               href={`/team/${member.userId}`}
-              className="bg-card hover:border-foreground/25 group flex h-full flex-col justify-between gap-4 rounded-xl border p-5 transition-colors"
+              className="bg-genz-surface border-genz-border-subtle hover:border-genz-border-lavender group flex h-full flex-col justify-between gap-4 rounded-2xl border p-5 transition-[border-color]"
             >
               <div className="space-y-3">
                 <div className="flex items-start gap-3">

@@ -475,7 +475,7 @@ export function JournalEntryDialog({
                     ? 'bg-background text-foreground shadow-2xs'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
-                title="Visible to you, Founder/PM, and lead of the linked project"
+                title="Visible to you, Admin/PM, and lead of the linked project"
               >
                 <Lock className="size-3" strokeWidth={1.75} />
                 Managers

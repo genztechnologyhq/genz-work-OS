@@ -61,7 +61,7 @@ export default async function MyProfilePage({
         <CardHeader>
           <CardTitle>Basic information</CardTitle>
           <CardDescription>
-            Your role and department are managed by the Founder / Admin.
+            Your role and department are managed by an Admin.
           </CardDescription>
         </CardHeader>
         <CardContent>

@@ -244,7 +244,7 @@ export async function deleteTaskAction(taskId: string): Promise<ActionResult<{ d
   if (!data) {
     return fail(
       'FORBIDDEN',
-      'Only project leads, Product Managers, or Founder / Admin can delete tasks.',
+      'Only project leads, Product Managers, or Admins can delete tasks.',
     );
   }
 

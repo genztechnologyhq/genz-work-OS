@@ -114,7 +114,7 @@ export async function saveReviewAction(
 
   const isEditor = existing.reviewer_id === ctx.userId || ctx.membership.role === 'founder_admin';
   if (!isEditor) {
-    return fail('FORBIDDEN', 'Only the reviewer or founder can edit this review.');
+    return fail('FORBIDDEN', 'Only the reviewer or admin can edit this review.');
   }
 
   if (parsed.data.share && !parsed.data.overallSummary?.trim()) {

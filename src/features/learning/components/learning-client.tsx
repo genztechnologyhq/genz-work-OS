@@ -201,7 +201,7 @@ export function LearningClient({
       setMFeedback('');
       setMActions('');
       setMNext('');
-      toast.success('Mentorship note logged (private to participants & Founder).');
+      toast.success('Mentorship note logged (private to participants & Admin).');
       router.refresh();
     });
   };
@@ -463,7 +463,7 @@ export function LearningClient({
       <TabsContent value="mentorship" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-muted-foreground text-xs">
-            Strictly private to the mentor, mentee, and Founder / Admin.
+            Strictly private to the mentor, mentee, and Admin.
           </p>
           <Button size="sm" variant="outline" onClick={() => setMentorOpen(true)}>
             <Plus className="size-3.5" />
@@ -679,7 +679,7 @@ export function LearningClient({
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Log mentorship check-in</DialogTitle>
-            <DialogDescription>Private to you, the mentee, and Founder / Admin.</DialogDescription>
+            <DialogDescription>Private to you, the mentee, and Admin.</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreateMentorship} className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">

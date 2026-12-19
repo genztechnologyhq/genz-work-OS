@@ -371,7 +371,7 @@ export function GoalsClient({ goals, skills, dimensions }: GoalsClientProps) {
                 onChange={(e) => setVisibleToManagers(e.target.checked)}
                 className="size-4 rounded border"
               />
-              Visible to Founder / Product Manager / Mentor for growth support
+              Visible to Admin / Product Manager / Mentor for growth support
             </label>
 
             <DialogFooter>

@@ -52,8 +52,8 @@ export default async function LoginPage({
         <div className="border-destructive/30 bg-destructive/10 text-destructive flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-sm">
           <ShieldAlert className="mt-0.5 size-4 shrink-0" />
           <span>
-            Your account does not have an active membership in GenZ Work OS. Contact the Founder /
-            Admin if you believe this is a mistake.
+            Your account does not have an active membership in GenZ Work OS. Contact an Admin if
+            you believe this is a mistake.
           </span>
         </div>
       ) : null}

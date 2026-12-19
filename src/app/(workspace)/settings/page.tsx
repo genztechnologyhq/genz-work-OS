@@ -75,7 +75,7 @@ export default async function SettingsPage() {
               <CardDescription>{ORG_ROLE_DESCRIPTIONS[ctx.membership.role]}</CardDescription>
             </CardHeader>
             <CardContent className="text-muted-foreground text-xs">
-              Need a role update or new project access? Reach out to your Founder / Admin.
+              Need a role update or new project access? Reach out to an Admin.
             </CardContent>
           </Card>
         )}

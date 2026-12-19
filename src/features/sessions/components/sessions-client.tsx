@@ -982,7 +982,7 @@ export function SessionsClient({
                     placeholder="Email, LinkedIn, or phone"
                   />
                   <p className="text-muted-foreground text-[11px]">
-                    Visible only to you, founders, and product managers.
+                    Visible only to you, admins, and product managers.
                   </p>
                 </div>
               </div>

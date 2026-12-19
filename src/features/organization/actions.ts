@@ -216,7 +216,7 @@ export async function createSkillAction(
 ): Promise<ActionResult<{ id: string }>> {
   const ctx = await requireActiveMember();
   if (!canManageSkillsCatalog(ctx.membership)) {
-    return fail('FORBIDDEN', 'Only Founder / Admin or Product Managers can add skills.');
+    return fail('FORBIDDEN', 'Only Admins or Product Managers can add skills.');
   }
 
   const parsed = createSkillSchema.safeParse(input);
@@ -251,7 +251,7 @@ export async function createInvitationAction(
 ): Promise<ActionResult<{ id: string; inviteUrl: string; email: string; expiresAt: string }>> {
   const ctx = await requireActiveMember();
   if (!canManageInvitations(ctx.membership)) {
-    return fail('FORBIDDEN', 'Only Founder / Admin can create invitations.');
+    return fail('FORBIDDEN', 'Only Admins can create invitations.');
   }
 
   const parsed = inviteMemberSchema.safeParse(input);
@@ -336,7 +336,7 @@ export async function revokeInvitationAction(input: {
 }): Promise<ActionResult<{ revoked: true }>> {
   const ctx = await requireActiveMember();
   if (!canManageInvitations(ctx.membership)) {
-    return fail('FORBIDDEN', 'Only Founder / Admin can revoke invitations.');
+    return fail('FORBIDDEN', 'Only Admins can revoke invitations.');
   }
 
   const parsed = revokeInvitationSchema.safeParse(input);
@@ -381,7 +381,7 @@ export async function updateMemberRoleAction(input: {
 }): Promise<ActionResult<{ updated: true }>> {
   const ctx = await requireActiveMember();
   if (!canManageMembers(ctx.membership)) {
-    return fail('FORBIDDEN', 'Only Founder / Admin can change member roles.');
+    return fail('FORBIDDEN', 'Only Admins can change member roles.');
   }
 
   const parsed = updateMemberRoleSchema.safeParse(input);
@@ -412,7 +412,7 @@ export async function updateMemberDetailsAction(input: {
 }): Promise<ActionResult<{ updated: true }>> {
   const ctx = await requireActiveMember();
   if (!canManageMembers(ctx.membership)) {
-    return fail('FORBIDDEN', 'Only Founder / Admin can edit team member details.');
+    return fail('FORBIDDEN', 'Only Admins can edit team member details.');
   }
 
   const parsed = updateMemberDetailsSchema.safeParse(input);
@@ -444,7 +444,7 @@ export async function setMemberStatusAction(input: {
 }): Promise<ActionResult<{ updated: true; warning?: string }>> {
   const ctx = await requireActiveMember();
   if (!canManageMembers(ctx.membership)) {
-    return fail('FORBIDDEN', 'Only Founder / Admin can deactivate or reactivate members.');
+    return fail('FORBIDDEN', 'Only Admins can deactivate or reactivate members.');
   }
 
   const parsed = updateMemberStatusSchema.safeParse(input);
@@ -491,7 +491,7 @@ export async function updateOrganizationSettingsAction(
 ): Promise<ActionResult<{ updated: true }>> {
   const ctx = await requireActiveMember();
   if (!canManageOrganization(ctx.membership)) {
-    return fail('FORBIDDEN', 'Only Founder / Admin can update organization settings.');
+    return fail('FORBIDDEN', 'Only Admins can update organization settings.');
   }
 
   const parsed = updateOrganizationSchema.safeParse(input);

@@ -57,7 +57,7 @@ export async function signInAction(
     await supabase.auth.signOut();
     return fail(
       'FORBIDDEN',
-      'Your account is not active in GenZ Work OS. Contact the Founder / Admin.',
+      'Your account is not active in GenZ Work OS. Contact an Admin.',
     );
   }
 
@@ -197,8 +197,8 @@ export async function acceptInvitationAction(
     return fail(
       'CONFLICT',
       authError?.message?.toLowerCase().includes('already')
-        ? 'An account with this email already exists. Sign in or ask the Founder for help.'
-        : 'Could not create your account. Please contact the Founder / Admin.',
+        ? 'An account with this email already exists. Sign in or ask an Admin for help.'
+        : 'Could not create your account. Please contact an Admin.',
     );
   }
 

@@ -11,7 +11,13 @@ import { DimensionsAdminPanel } from '@/features/organization/components/dimensi
 import { InvitationsPanel } from '@/features/organization/components/invitations-panel';
 import { MembersAdminPanel } from '@/features/organization/components/members-admin-panel';
 import { OrgSettingsForm } from '@/features/organization/components/org-settings-form';
-import { listAuditLogs, listInvitations, listTeamMembers } from '@/features/organization/queries';
+import { SkillsAdminPanel } from '@/features/organization/components/skills-admin-panel';
+import {
+  listAuditLogs,
+  listInvitations,
+  listSkillsCatalog,
+  listTeamMembers,
+} from '@/features/organization/queries';
 import { canManageOrganization } from '@/lib/auth/permissions';
 import { requireActiveMember } from '@/lib/auth/session';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
@@ -20,7 +26,14 @@ export const metadata: Metadata = {
   title: 'Admin Console',
 };
 
-const VALID_TABS = new Set(['invitations', 'members', 'organization', 'dimensions', 'audit']);
+const VALID_TABS = new Set([
+  'invitations',
+  'members',
+  'skills',
+  'organization',
+  'dimensions',
+  'audit',
+]);
 
 export default async function AdminSettingsPage({
   searchParams,
@@ -32,11 +45,11 @@ export default async function AdminSettingsPage({
   if (!canManageOrganization(ctx.membership)) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Admin Console" description="Restricted to Founder / Admin." />
+        <PageHeader title="Admin Console" description="Restricted to Admins." />
         <EmptyState
           icon={ShieldAlert}
           title="Administrator access required"
-          description="Only active Founder / Admin members can manage organization settings, invitations, member roles, and audit logs."
+          description="Only active Admins can manage organization settings, invitations, member roles, and audit logs."
           action={
             <Button variant="outline" size="sm" asChild>
               <Link href="/overview">Return to Overview</Link>
@@ -51,9 +64,10 @@ export default async function AdminSettingsPage({
   const activeTab = params.tab && VALID_TABS.has(params.tab) ? params.tab : 'invitations';
 
   const supabase = await createServerSupabaseClient();
-  const [invitations, members, logs, { data: dimensionRows }] = await Promise.all([
+  const [invitations, members, skillsCatalog, logs, { data: dimensionRows }] = await Promise.all([
     listInvitations(ctx.organization.id),
     listTeamMembers(ctx.organization.id),
+    listSkillsCatalog(ctx.organization.id),
     listAuditLogs(ctx.organization.id, 75),
     supabase
       .from('performance_dimensions')
@@ -80,6 +94,7 @@ export default async function AdminSettingsPage({
         <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="invitations">Invitations ({invitations.length})</TabsTrigger>
           <TabsTrigger value="members">Members ({members.length})</TabsTrigger>
+          <TabsTrigger value="skills">Skills ({skillsCatalog.length})</TabsTrigger>
           <TabsTrigger value="organization">Organization</TabsTrigger>
           <TabsTrigger value="dimensions">Dimensions ({dimensions.length})</TabsTrigger>
           <TabsTrigger value="audit">Audit Log ({logs.length})</TabsTrigger>
@@ -95,6 +110,10 @@ export default async function AdminSettingsPage({
             currentUserId={ctx.userId}
             orgTimezone={ctx.organization.timezone}
           />
+        </TabsContent>
+
+        <TabsContent value="skills">
+          <SkillsAdminPanel catalog={skillsCatalog} />
         </TabsContent>
 
         <TabsContent value="organization">

@@ -36,7 +36,7 @@ export async function createProjectAction(
 ): Promise<ActionResult<{ id: string }>> {
   const ctx = await requireActiveMember();
   if (!canCreateProject(ctx.membership)) {
-    return fail('FORBIDDEN', 'Only Founder / Admin or Product Managers can create projects.');
+    return fail('FORBIDDEN', 'Only Admins or Product Managers can create projects.');
   }
 
   const parsed = createProjectSchema.safeParse(input);
@@ -188,7 +188,7 @@ export async function deleteProjectAction(
 ): Promise<ActionResult<{ deleted: true }>> {
   const ctx = await requireActiveMember();
   if (!canDeleteProject(ctx.membership)) {
-    return fail('FORBIDDEN', 'Only Founder / Admin can permanently delete projects.');
+    return fail('FORBIDDEN', 'Only Admins can permanently delete projects.');
   }
 
   const supabase = await createServerSupabaseClient();

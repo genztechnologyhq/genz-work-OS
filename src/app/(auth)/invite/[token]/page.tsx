@@ -35,11 +35,11 @@ export default async function InviteAcceptPage({ params }: { params: Promise<{ t
     > = {
       not_found: {
         title: 'Invitation not found',
-        body: 'This invitation link is invalid. Double-check the URL or ask the Founder / Admin for a fresh invite.',
+        body: 'This invitation link is invalid. Double-check the URL or ask an Admin for a fresh invite.',
       },
       revoked: {
         title: 'Invitation revoked',
-        body: 'This invitation has been cancelled by an administrator. Contact the Founder / Admin for a new one.',
+        body: 'This invitation has been cancelled by an administrator. Contact an Admin for a new one.',
       },
       used: {
         title: 'Invitation already used',
@@ -47,7 +47,7 @@ export default async function InviteAcceptPage({ params }: { params: Promise<{ t
       },
       expired: {
         title: 'Invitation expired',
-        body: 'Invitations expire after 7 days for security. Ask the Founder / Admin to send a new link.',
+        body: 'Invitations expire after 7 days for security. Ask an Admin to send a new link.',
       },
     };
 

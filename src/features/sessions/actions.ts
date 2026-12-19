@@ -117,7 +117,7 @@ export async function saveSessionAction(
   if (!canManageSessions(ctx.membership)) {
     return fail(
       'FORBIDDEN',
-      'Only founders, product managers, or project leads can schedule sessions.',
+      'Only admins, product managers, or project leads can schedule sessions.',
     );
   }
 
@@ -173,7 +173,7 @@ export async function deleteSessionAction(
 ): Promise<ActionResult<{ deleted: true }>> {
   const ctx = await requireActiveMember();
   if (!canAccessManagementOverview(ctx.membership)) {
-    return fail('FORBIDDEN', 'Only founders or product managers can delete sessions.');
+    return fail('FORBIDDEN', 'Only admins or product managers can delete sessions.');
   }
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase
@@ -344,7 +344,7 @@ export async function updateSuggestionStatusAction(
 ): Promise<ActionResult<{ updated: true }>> {
   const ctx = await requireActiveMember();
   if (!canAccessManagementOverview(ctx.membership)) {
-    return fail('FORBIDDEN', 'Only founders or product managers can triage topic suggestions.');
+    return fail('FORBIDDEN', 'Only admins or product managers can triage topic suggestions.');
   }
   const parsed = updateSuggestionStatusSchema.safeParse(input);
   if (!parsed.success) return fail('VALIDATION', 'Invalid suggestion status.');
@@ -383,7 +383,7 @@ export async function convertSuggestionToSessionAction(
   if (!canAccessManagementOverview(ctx.membership)) {
     return fail(
       'FORBIDDEN',
-      'Only founders or product managers can convert suggestions into scheduled sessions.',
+      'Only admins or product managers can convert suggestions into scheduled sessions.',
     );
   }
   const parsed = convertSuggestionSchema.safeParse(input);

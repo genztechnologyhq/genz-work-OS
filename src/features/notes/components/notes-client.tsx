@@ -190,8 +190,8 @@ export function NotesClient({ notes, projects }: NotesClientProps) {
       <div className="bg-muted/40 text-muted-foreground flex items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-xs">
         <span className="inline-flex items-center gap-2">
           <Lock className="size-3.5 shrink-0" />
-          Strictly private — enforced by owner-only Postgres RLS. Not even Founder / Admin can read
-          your personal notes.
+          Strictly private — enforced by owner-only Postgres RLS. Not even Admin can read your
+          personal notes.
         </span>
         <Button size="sm" onClick={startNewNote}>
           <Plus className="size-3.5" />

@@ -23,6 +23,7 @@ import { createInvitationAction, revokeInvitationAction } from '@/features/organ
 import type { InvitationListItem } from '@/features/organization/queries';
 import { inviteMemberSchema, type InviteMemberInput } from '@/features/organization/schemas';
 import { ORG_ROLE_LABELS, ORG_ROLES, type OrgRole } from '@/lib/auth/permissions';
+import { GENZ_TEAM_PRESETS, SUGGESTED_DEPARTMENTS } from '@/lib/auth/team-presets';
 import { formatDateInOrgZone } from '@/lib/dates';
 
 interface InvitationsPanelProps {
@@ -96,13 +97,33 @@ export function InvitationsPanel({ invitations, orgTimezone }: InvitationsPanelP
 
   return (
     <div className="space-y-6">
-      <div className="bg-card rounded-xl border p-6">
+      <div className="bg-genz-surface border-genz-border-subtle rounded-2xl border p-6">
         <div className="mb-4">
-          <h2 className="text-base font-semibold tracking-tight">Invite a teammate</h2>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Public signup is disabled. Each invite generates a hashed, single-use link valid for 7
-            days.
+          <h2 className="font-display text-base font-bold tracking-[-0.02em]">Invite a teammate</h2>
+          <p className="text-genz-muted mt-1 text-sm">
+            Public signup is disabled. Pick a team preset or type any custom role for future teams —
+            each invite creates a single-use link valid for 7 days.
           </p>
+        </div>
+
+        <div className="mb-5 space-y-2">
+          <div className="text-genz-muted text-[11px] font-medium">Quick team presets</div>
+          <div className="flex flex-wrap gap-1.5">
+            {GENZ_TEAM_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => {
+                  setValue('role', preset.role, { shouldValidate: true });
+                  setValue('department', preset.department, { shouldValidate: true });
+                  setValue('jobTitle', preset.jobTitle, { shouldValidate: true });
+                }}
+                className="border-genz-border-subtle bg-genz-stone/50 text-genz-body-secondary hover:border-genz-border-lavender hover:bg-brand-soft hover:text-genz-accent cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-medium transition-[background-color,border-color,color] duration-150"
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4 sm:grid-cols-2" noValidate>
@@ -140,19 +161,25 @@ export function InvitationsPanel({ invitations, orgTimezone }: InvitationsPanelP
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="invite-member-dept">Department</Label>
+            <Label htmlFor="invite-member-dept">Team / Department</Label>
             <Input
               id="invite-member-dept"
-              placeholder="Engineering, Design, Product..."
+              list="genz-departments-list"
+              placeholder="Engineering, Mobile, Voice & IVR, Agronomy..."
               {...register('department')}
             />
+            <datalist id="genz-departments-list">
+              {SUGGESTED_DEPARTMENTS.map((dept) => (
+                <option key={dept} value={dept} />
+              ))}
+            </datalist>
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="invite-member-title">Job title</Label>
             <Input
               id="invite-member-title"
-              placeholder="Backend / Flutter Developer"
+              placeholder="e.g. IVR Developer, Agronomist, Full-Stack Developer"
               {...register('jobTitle')}
             />
           </div>
@@ -193,7 +220,7 @@ export function InvitationsPanel({ invitations, orgTimezone }: InvitationsPanelP
         ) : null}
       </div>
 
-      <div className="bg-card overflow-hidden rounded-xl border">
+      <div className="bg-genz-surface border-genz-border-subtle overflow-hidden rounded-2xl border">
         <div className="border-b px-6 py-4">
           <h3 className="text-sm font-semibold tracking-tight">Invitation history</h3>
         </div>

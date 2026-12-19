@@ -41,7 +41,7 @@ export const ORG_ROLES: readonly OrgRole[] = [
 ] as const;
 
 export const ORG_ROLE_LABELS: Record<OrgRole, string> = {
-  founder_admin: 'Founder / Admin',
+  founder_admin: 'Admin',
   product_manager: 'Product Manager',
   project_lead: 'Project Lead',
   developer: 'Developer',

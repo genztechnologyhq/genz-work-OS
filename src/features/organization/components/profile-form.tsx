@@ -74,7 +74,7 @@ export function ProfileForm({ defaultValues, email, orgTimezone }: ProfileFormPr
         <Label htmlFor="profile-email">Work email</Label>
         <Input id="profile-email" type="email" value={email} disabled />
         <p className="text-muted-foreground text-xs">
-          Email changes are managed by the Founder / Admin to preserve account integrity.
+          Email changes are managed by an Admin to preserve account integrity.
         </p>
       </div>
 

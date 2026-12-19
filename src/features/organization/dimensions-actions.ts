@@ -20,7 +20,7 @@ export async function updatePerformanceDimensionAction(
 ): Promise<ActionResult<{ updated: true }>> {
   const ctx = await requireActiveMember();
   if (!canManageOrganization(ctx.membership)) {
-    return fail('FORBIDDEN', 'Only Founder / Admin can edit performance dimensions.');
+    return fail('FORBIDDEN', 'Only Admins can edit performance dimensions.');
   }
 
   const parsed = updateDimensionSchema.safeParse(input);

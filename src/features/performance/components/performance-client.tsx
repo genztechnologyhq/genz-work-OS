@@ -174,7 +174,7 @@ export function PerformanceClient({
         <div className="text-muted-foreground flex items-center gap-2">
           <Lock className="size-3.5 shrink-0" />
           <span>
-            Private and evidence-based: reviews are visible only to the reviewer, founder, and
+            Private and evidence-based: reviews are visible only to the reviewer, admin, and
             subject (after sharing). No rankings, numeric averages, or automated scoring.
           </span>
         </div>
