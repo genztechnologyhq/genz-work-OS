@@ -17,6 +17,7 @@ import {
 
 import { BrandMark } from '@/components/layout/brand-mark';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
+import { InstallAppMenuItem } from '@/components/pwa/pwa-install';
 import {
   ADMIN_NAV_ITEM,
   FOOTER_NAV_ITEMS,
@@ -332,6 +333,7 @@ export function AppShell({
                       Settings
                     </Link>
                   </DropdownMenuItem>
+                  <InstallAppMenuItem />
                   {isAdmin ? (
                     <DropdownMenuItem asChild>
                       <Link href="/settings/admin">

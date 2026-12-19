@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, ShieldCheck, UserCircle } from 'lucide-react';
 
+import { InstallAppCard } from '@/components/pwa/pwa-install';
 import { PageHeader } from '@/components/shared/page-header';
 import { RoleBadge } from '@/components/shared/role-badge';
 import { Button } from '@/components/ui/button';
@@ -84,6 +85,8 @@ export default async function SettingsPage() {
       <NotificationPrefsForm
         initialPrefs={parseNotificationPrefs(ctx.profile.notification_prefs)}
       />
+
+      <InstallAppCard />
 
       <Card>
         <CardHeader>
