@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   ChevronDown,
+  Loader2,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -159,7 +160,19 @@ export function AppShell({
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [isSigningOut, startSignOut] = useTransition();
   const displayName = user.displayName?.trim() || user.fullName;
+
+  const handleSignOut = () => {
+    try {
+      localStorage.removeItem('genz-work-os:inline-quick-log');
+    } catch {
+      // ignore storage errors
+    }
+    startSignOut(async () => {
+      await signOutAction();
+    });
+  };
   const isAdmin = canManageOrganization({ role: user.role, status: 'active' });
   const isMgmt = canAccessManagementOverview({ role: user.role, status: 'active' });
   const secondaryItems = isMgmt
@@ -343,14 +356,21 @@ export function AppShell({
                     </DropdownMenuItem>
                   ) : null}
                   <DropdownMenuSeparator />
-                  <form action={signOutAction}>
-                    <DropdownMenuItem asChild variant="destructive">
-                      <button type="submit" className="w-full">
-                        <LogOut className="size-4" />
-                        Sign out
-                      </button>
-                    </DropdownMenuItem>
-                  </form>
+                  <DropdownMenuItem
+                    variant="destructive"
+                    disabled={isSigningOut}
+                    onSelect={(e) => {
+                      e.preventDefault();
+                      handleSignOut();
+                    }}
+                  >
+                    {isSigningOut ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <LogOut className="size-4" />
+                    )}
+                    {isSigningOut ? 'Signing out...' : 'Sign out'}
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>

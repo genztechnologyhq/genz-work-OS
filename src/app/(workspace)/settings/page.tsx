@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/shared/page-header';
 import { RoleBadge } from '@/components/shared/role-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { SignOutButton } from '@/features/auth/components/sign-out-button';
 import { NotificationPrefsForm } from '@/features/notifications/components/notification-prefs-form';
 import { parseNotificationPrefs } from '@/features/notifications/schemas';
 import { canManageOrganization, ORG_ROLE_DESCRIPTIONS } from '@/lib/auth/permissions';
@@ -38,14 +39,17 @@ export default async function SettingsPage() {
               Update your name, avatar, bio, location, timezone, and skills.
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex items-center justify-between gap-2">
+          <CardContent className="flex flex-wrap items-center justify-between gap-2">
             <RoleBadge role={ctx.membership.role} />
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/my/profile">
-                Open My Profile
-                <ArrowRight className="size-3.5" />
-              </Link>
-            </Button>
+            <div className="flex items-center gap-2">
+              <SignOutButton />
+              <Button variant="outline" size="sm" asChild>
+                <Link href="/my/profile">
+                  Open My Profile
+                  <ArrowRight className="size-3.5" />
+                </Link>
+              </Button>
+            </div>
           </CardContent>
         </Card>
 
