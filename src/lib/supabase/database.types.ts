@@ -1256,6 +1256,39 @@ export type Database = {
         };
         Relationships: [];
       };
+      notifications: {
+        Row: {
+          id: string;
+          org_id: string;
+          recipient_id: string;
+          actor_id: string | null;
+          notification_type: string;
+          title: string;
+          body: string | null;
+          href: string;
+          entity_type: Database['public']['Enums']['entity_type'] | null;
+          entity_id: string | null;
+          read_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          recipient_id: string;
+          actor_id?: string | null;
+          notification_type: string;
+          title: string;
+          body?: string | null;
+          href: string;
+          entity_type?: Database['public']['Enums']['entity_type'] | null;
+          entity_id?: string | null;
+          read_at?: string | null;
+        };
+        Update: {
+          read_at?: string | null;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -1284,6 +1317,16 @@ export type Database = {
       };
       can_view_performance_review: { Args: { p_review_id: string }; Returns: boolean };
       can_edit_performance_review: { Args: { p_review_id: string }; Returns: boolean };
+      search_workspace: {
+        Args: { p_query: string; p_limit?: number };
+        Returns: Array<{
+          entity_type: string;
+          entity_id: string;
+          title: string;
+          subtitle: string;
+          href: string;
+        }>;
+      };
     };
     Enums: {
       org_role:

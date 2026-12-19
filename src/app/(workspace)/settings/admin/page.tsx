@@ -7,18 +7,20 @@ import { PageHeader } from '@/components/shared/page-header';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AuditLogTable } from '@/features/organization/components/audit-log-table';
+import { DimensionsAdminPanel } from '@/features/organization/components/dimensions-admin-panel';
 import { InvitationsPanel } from '@/features/organization/components/invitations-panel';
 import { MembersAdminPanel } from '@/features/organization/components/members-admin-panel';
 import { OrgSettingsForm } from '@/features/organization/components/org-settings-form';
 import { listAuditLogs, listInvitations, listTeamMembers } from '@/features/organization/queries';
 import { canManageOrganization } from '@/lib/auth/permissions';
 import { requireActiveMember } from '@/lib/auth/session';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
   title: 'Admin Console',
 };
 
-const VALID_TABS = new Set(['invitations', 'members', 'organization', 'audit']);
+const VALID_TABS = new Set(['invitations', 'members', 'organization', 'dimensions', 'audit']);
 
 export default async function AdminSettingsPage({
   searchParams,
@@ -48,11 +50,24 @@ export default async function AdminSettingsPage({
   const params = await searchParams;
   const activeTab = params.tab && VALID_TABS.has(params.tab) ? params.tab : 'invitations';
 
-  const [invitations, members, logs] = await Promise.all([
+  const supabase = await createServerSupabaseClient();
+  const [invitations, members, logs, { data: dimensionRows }] = await Promise.all([
     listInvitations(ctx.organization.id),
     listTeamMembers(ctx.organization.id),
     listAuditLogs(ctx.organization.id, 75),
+    supabase
+      .from('performance_dimensions')
+      .select('key, label, description, evidence_guidance, sort_order')
+      .order('sort_order', { ascending: true }),
   ]);
+
+  const dimensions = (dimensionRows ?? []).map((d) => ({
+    key: d.key,
+    label: d.label,
+    description: d.description,
+    evidenceGuidance: d.evidence_guidance,
+    sortOrder: d.sort_order,
+  }));
 
   return (
     <div className="space-y-6">
@@ -66,6 +81,7 @@ export default async function AdminSettingsPage({
           <TabsTrigger value="invitations">Invitations ({invitations.length})</TabsTrigger>
           <TabsTrigger value="members">Members ({members.length})</TabsTrigger>
           <TabsTrigger value="organization">Organization</TabsTrigger>
+          <TabsTrigger value="dimensions">Dimensions ({dimensions.length})</TabsTrigger>
           <TabsTrigger value="audit">Audit Log ({logs.length})</TabsTrigger>
         </TabsList>
 
@@ -94,6 +110,10 @@ export default async function AdminSettingsPage({
                 : '',
             }}
           />
+        </TabsContent>
+
+        <TabsContent value="dimensions">
+          <DimensionsAdminPanel dimensions={dimensions} />
         </TabsContent>
 
         <TabsContent value="audit">

@@ -4,9 +4,10 @@ import { ArrowRight, ShieldCheck, UserCircle } from 'lucide-react';
 
 import { PageHeader } from '@/components/shared/page-header';
 import { RoleBadge } from '@/components/shared/role-badge';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { NotificationPrefsForm } from '@/features/notifications/components/notification-prefs-form';
+import { parseNotificationPrefs } from '@/features/notifications/schemas';
 import { canManageOrganization, ORG_ROLE_DESCRIPTIONS } from '@/lib/auth/permissions';
 import { requireActiveMember } from '@/lib/auth/session';
 
@@ -73,12 +74,16 @@ export default async function SettingsPage() {
               <CardTitle>Your role scope</CardTitle>
               <CardDescription>{ORG_ROLE_DESCRIPTIONS[ctx.membership.role]}</CardDescription>
             </CardHeader>
-            <CardContent>
-              <Badge variant="muted">Notification preferences arrive in Phase 6</Badge>
+            <CardContent className="text-muted-foreground text-xs">
+              Need a role update or new project access? Reach out to your Founder / Admin.
             </CardContent>
           </Card>
         )}
       </div>
+
+      <NotificationPrefsForm
+        initialPrefs={parseNotificationPrefs(ctx.profile.notification_prefs)}
+      />
 
       <Card>
         <CardHeader>
