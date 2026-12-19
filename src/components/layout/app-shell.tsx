@@ -18,8 +18,9 @@ import {
 import { BrandMark } from '@/components/layout/brand-mark';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
 import {
+  ADMIN_NAV_ITEM,
   FOOTER_NAV_ITEMS,
-  PERSONAL_NAV_ITEMS,
+  TEAM_AND_MANAGE_ITEMS,
   WORKSPACE_NAV_ITEMS,
   type NavItem,
 } from '@/components/layout/nav-config';
@@ -35,7 +36,12 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { signOutAction } from '@/features/auth/actions';
-import { canManageOrganization, ORG_ROLE_LABELS, type OrgRole } from '@/lib/auth/permissions';
+import {
+  canAccessManagementOverview,
+  canManageOrganization,
+  ORG_ROLE_LABELS,
+  type OrgRole,
+} from '@/lib/auth/permissions';
 import { cn } from '@/lib/utils';
 
 interface AppShellProps {
@@ -54,10 +60,14 @@ interface AppShellProps {
   };
 }
 
-function isRouteActive(pathname: string, href: string): boolean {
-  if (pathname === href) return true;
-  if (href === '/overview') return false;
-  return pathname.startsWith(`${href}/`);
+function isRouteActive(pathname: string, item: NavItem): boolean {
+  const prefixes = item.matchPrefixes ?? [item.href];
+  return prefixes.some((prefix) => {
+    if (pathname === prefix) return true;
+    if (prefix === '/overview') return false;
+    if (prefix === '/settings' && pathname.startsWith('/settings/admin')) return false;
+    return pathname.startsWith(`${prefix}/`);
+  });
 }
 
 function NavGroup({
@@ -82,7 +92,7 @@ function NavGroup({
       ) : null}
       {items.map((item) => {
         const Icon = item.icon;
-        const active = isRouteActive(pathname, item.href);
+        const active = isRouteActive(pathname, item);
         const linkNode = (
           <Link
             key={item.href}
@@ -143,6 +153,12 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const displayName = user.displayName?.trim() || user.fullName;
   const isAdmin = canManageOrganization({ role: user.role, status: 'active' });
+  const isMgmt = canAccessManagementOverview({ role: user.role, status: 'active' });
+  const secondaryItems = isMgmt
+    ? isAdmin
+      ? [...TEAM_AND_MANAGE_ITEMS, ADMIN_NAV_ITEM]
+      : TEAM_AND_MANAGE_ITEMS
+    : [TEAM_AND_MANAGE_ITEMS[0]!];
 
   const sidebarContent = (isCollapsed: boolean, closeMobile?: () => void) => (
     <div className="flex h-full flex-col">
@@ -167,17 +183,16 @@ export function AppShell({
         ) : null}
       </div>
 
-      <nav aria-label="Main navigation" className="flex-1 space-y-5 overflow-y-auto px-2.5 py-4">
+      <nav aria-label="Main navigation" className="flex-1 space-y-6 overflow-y-auto px-2.5 py-5">
         <NavGroup
-          label="Workspace"
           items={WORKSPACE_NAV_ITEMS}
           pathname={pathname}
           collapsed={isCollapsed}
           onNavigate={closeMobile}
         />
         <NavGroup
-          label="Personal"
-          items={PERSONAL_NAV_ITEMS}
+          label={isMgmt ? 'Manage' : 'Directory'}
+          items={secondaryItems}
           pathname={pathname}
           collapsed={isCollapsed}
           onNavigate={closeMobile}
@@ -185,14 +200,6 @@ export function AppShell({
       </nav>
 
       <div className="border-t border-sidebar-border p-2.5 space-y-1">
-        {isAdmin ? (
-          <NavGroup
-            items={[{ label: 'Admin', href: '/settings/admin', icon: ShieldCheck }]}
-            pathname={pathname}
-            collapsed={isCollapsed}
-            onNavigate={closeMobile}
-          />
-        ) : null}
         <NavGroup
           items={FOOTER_NAV_ITEMS}
           pathname={pathname}

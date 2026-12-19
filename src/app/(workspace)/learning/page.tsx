@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import { format, startOfWeek } from 'date-fns';
 
+import { KNOWLEDGE_TABS } from '@/components/layout/nav-config';
 import { PageHeader } from '@/components/shared/page-header';
+import { SectionTabs } from '@/components/shared/section-tabs';
 import { LearningClient } from '@/features/learning/components/learning-client';
 import {
   listLearningRecords,
@@ -51,9 +53,11 @@ export default async function LearningPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Learning & Development"
-        description="Shared learning records, weekly reflections, mentorship notes, and the team skills catalog."
+        eyebrow="Knowledge"
+        title="Learning"
+        description="Share what you learned, weekly reflections, and mentorship notes."
       />
+      <SectionTabs items={KNOWLEDGE_TABS} />
       <LearningClient
         records={records}
         reflections={reflections}

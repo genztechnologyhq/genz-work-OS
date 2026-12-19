@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 
+import { MY_WORK_TABS } from '@/components/layout/nav-config';
 import { PageHeader } from '@/components/shared/page-header';
+import { SectionTabs } from '@/components/shared/section-tabs';
 import { JournalClient } from '@/features/journal/components/journal-client';
 import { listJournalEntries, listJournalTaskOptions } from '@/features/journal/queries';
 import { listTeamMembers } from '@/features/organization/queries';
@@ -40,9 +42,11 @@ export default async function JournalPage({
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="My Work"
         title="Work Journal"
-        description="Fast 3–5 minute daily documentation of progress, blockers, learnings, and next steps. Press Cmd/Ctrl+J anywhere to log work."
+        description="Quick daily updates, blockers, and team progress history. Press ⌘J anywhere to log work."
       />
+      <SectionTabs items={MY_WORK_TABS} />
       <JournalClient
         myEntries={myEntries}
         teamEntries={teamEntries}

@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 
+import { MY_WORK_TABS } from '@/components/layout/nav-config';
 import { PageHeader } from '@/components/shared/page-header';
+import { SectionTabs } from '@/components/shared/section-tabs';
 import { listTeamMembers } from '@/features/organization/queries';
 import { listProjectOptions, type PersonSummary } from '@/features/projects/queries';
 import { MyTasksClient } from '@/features/tasks/components/my-tasks-client';
@@ -34,9 +36,11 @@ export default async function MyTasksPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="My Tasks"
-        description="Tasks where you are the responsible owner or a collaborator across authorized projects."
+        eyebrow="My Work"
+        title="My Work"
+        description="Your assigned tasks, daily work updates, and personal goals in one place."
       />
+      <SectionTabs items={MY_WORK_TABS} />
       <MyTasksClient
         tasks={tasks}
         projects={projects}

@@ -1,0 +1,314 @@
+'use client';
+
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Check, ChevronDown, Loader2, Lock, Send, Users } from 'lucide-react';
+import { toast } from 'sonner';
+
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import { saveJournalEntryAction } from '@/features/journal/actions';
+import type { JournalTaskOption } from '@/features/journal/queries';
+import type { JournalVisibility } from '@/lib/auth/permissions';
+import { cn } from '@/lib/utils';
+
+interface InlineQuickLogProps {
+  projects: Array<{ id: string; name: string; code: string }>;
+  tasks: JournalTaskOption[];
+  todayIso: string;
+}
+
+const LOCAL_KEY = 'genz-work-os:inline-quick-log';
+
+export function InlineQuickLog({ projects, tasks, todayIso }: InlineQuickLogProps) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [workedOn, setWorkedOn] = useState('');
+  const [projectId, setProjectId] = useState('none');
+  const [taskId, setTaskId] = useState('none');
+  const [visibility, setVisibility] = useState<JournalVisibility>('team');
+  const [showMore, setShowMore] = useState(false);
+  const [accomplished, setAccomplished] = useState('');
+  const [blockers, setBlockers] = useState('');
+  const [learned, setLearned] = useState('');
+  const [remaining, setRemaining] = useState('');
+  const [nextSteps, setNextSteps] = useState('');
+  const [justSaved, setJustSaved] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const filteredTasks = useMemo(() => {
+    if (projectId === 'none') return tasks.slice(0, 40);
+    return tasks.filter((t) => t.projectId === projectId);
+  }, [tasks, projectId]);
+
+  // Restore unfinished local draft asynchronously post-hydration
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      try {
+        const raw = localStorage.getItem(LOCAL_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw) as { workedOn?: string; projectId?: string };
+        if (typeof parsed.workedOn === 'string' && parsed.workedOn.trim()) {
+          setWorkedOn(parsed.workedOn);
+        }
+        if (typeof parsed.projectId === 'string') {
+          setProjectId(parsed.projectId);
+        }
+      } catch {
+        // ignore storage read errors
+      }
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  // Lightweight local autosave (prevents losing a thought if tab closes)
+  useEffect(() => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
+      try {
+        if (workedOn.trim()) {
+          localStorage.setItem(LOCAL_KEY, JSON.stringify({ workedOn, projectId }));
+        } else {
+          localStorage.removeItem(LOCAL_KEY);
+        }
+      } catch {
+        // ignore quota errors
+      }
+    }, 500);
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, [workedOn, projectId]);
+
+  const handleSave = () => {
+    if (!workedOn.trim() || isPending) return;
+    startTransition(async () => {
+      const res = await saveJournalEntryAction({
+        entryDate: todayIso,
+        projectId: projectId === 'none' ? null : projectId,
+        taskId: taskId === 'none' ? null : taskId,
+        entryType: taskId !== 'none' ? 'task_work' : 'other',
+        workedOn: workedOn.trim(),
+        accomplished,
+        blockers,
+        learned,
+        remaining,
+        nextSteps,
+        visibility,
+        status: 'submitted',
+      });
+
+      if (!res.ok) {
+        toast.error(res.error.message);
+        return;
+      }
+
+      try {
+        localStorage.removeItem(LOCAL_KEY);
+      } catch {
+        // ignore
+      }
+      setWorkedOn('');
+      setAccomplished('');
+      setBlockers('');
+      setLearned('');
+      setRemaining('');
+      setNextSteps('');
+      setTaskId('none');
+      setShowMore(false);
+      setJustSaved(true);
+      window.setTimeout(() => setJustSaved(false), 3000);
+      toast.success(
+        visibility === 'team' ? 'Logged & shared with the team.' : 'Work logged for leadership.',
+      );
+      router.refresh();
+    });
+  };
+
+  return (
+    <section
+      aria-label="Quick work log"
+      className="bg-genz-surface border-genz-border-subtle focus-within:border-genz-border-lavender rounded-[22px] border p-4 transition-[border-color] duration-150 ease-out sm:p-5"
+    >
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-genz-accent font-mono text-[11px] font-semibold tracking-[0.14em] uppercase">
+            Quick update
+          </span>
+          <div className="flex items-center gap-3">
+            {justSaved ? (
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                <Check className="size-3" />
+                Saved
+              </span>
+            ) : (
+              <span className="text-genz-muted hidden text-[11px] sm:inline">⌘Enter to post</span>
+            )}
+            <Link
+              href="/journal"
+              className="text-genz-muted hover:text-genz-dark-text text-[11px] transition-[color] duration-150"
+            >
+              History
+            </Link>
+          </div>
+        </div>
+
+        <Textarea
+          value={workedOn}
+          onChange={(e) => setWorkedOn(e.target.value)}
+          onKeyDown={(e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+              e.preventDefault();
+              handleSave();
+            }
+          }}
+          placeholder="What did you work on? e.g. Implemented AgriX auth API and fixed signup validation."
+          className="border-0 bg-transparent px-0 py-0 text-sm leading-relaxed shadow-none focus-visible:ring-0 sm:min-h-16"
+        />
+
+        {showMore ? (
+          <div className="border-genz-border-subtle bg-genz-stone/40 space-y-2.5 rounded-2xl border p-3.5">
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <Input
+                value={accomplished}
+                onChange={(e) => setAccomplished(e.target.value)}
+                placeholder="Key win / done (optional)"
+                className="h-9 text-xs"
+              />
+              <Input
+                value={blockers}
+                onChange={(e) => setBlockers(e.target.value)}
+                placeholder="Blocker (optional)"
+                className="h-9 text-xs"
+              />
+            </div>
+            <div className="grid gap-2.5 sm:grid-cols-3">
+              <Input
+                value={learned}
+                onChange={(e) => setLearned(e.target.value)}
+                placeholder="Learned (optional)"
+                className="h-9 text-xs"
+              />
+              <Input
+                value={remaining}
+                onChange={(e) => setRemaining(e.target.value)}
+                placeholder="Remaining (optional)"
+                className="h-9 text-xs"
+              />
+              <Input
+                value={nextSteps}
+                onChange={(e) => setNextSteps(e.target.value)}
+                placeholder="Next step (optional)"
+                className="h-9 text-xs"
+              />
+            </div>
+            {tasks.length > 0 ? (
+              <Select value={taskId} onValueChange={setTaskId}>
+                <SelectTrigger className="h-9 text-xs" aria-label="Link task">
+                  <SelectValue placeholder="Link a task (optional)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No linked task</SelectItem>
+                  {filteredTasks.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>
+                      {t.taskKey} · {t.title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : null}
+          </div>
+        ) : null}
+
+        <div className="border-genz-border-subtle flex flex-wrap items-center justify-between gap-2.5 border-t pt-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              value={projectId}
+              onValueChange={(v) => {
+                setProjectId(v);
+                setTaskId('none');
+              }}
+            >
+              <SelectTrigger className="h-8 w-auto min-w-36 max-w-48 rounded-full text-xs">
+                <SelectValue placeholder="No project" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No project</SelectItem>
+                {projects.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.code} · {p.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <div
+              role="group"
+              aria-label="Visibility"
+              className="bg-genz-stone border-genz-border-subtle inline-flex items-center rounded-full border p-0.5"
+            >
+              <button
+                type="button"
+                onClick={() => setVisibility('team')}
+                className={cn(
+                  'inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition-[background-color,color] duration-150',
+                  visibility === 'team'
+                    ? 'bg-genz-surface text-genz-dark-text'
+                    : 'text-genz-muted hover:text-genz-dark-text',
+                )}
+              >
+                <Users className="size-3" />
+                Team
+              </button>
+              <button
+                type="button"
+                onClick={() => setVisibility('managers')}
+                className={cn(
+                  'inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition-[background-color,color] duration-150',
+                  visibility === 'managers'
+                    ? 'bg-genz-surface text-genz-dark-text'
+                    : 'text-genz-muted hover:text-genz-dark-text',
+                )}
+              >
+                <Lock className="size-3" />
+                Managers
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowMore((prev) => !prev)}
+              className="text-genz-muted hover:text-genz-accent inline-flex cursor-pointer items-center gap-1 px-1.5 text-xs transition-[color] duration-150"
+            >
+              <ChevronDown
+                className={cn(
+                  'size-3.5 transition-transform duration-150',
+                  showMore && 'rotate-180',
+                )}
+              />
+              {showMore ? 'Less' : 'Details'}
+            </button>
+          </div>
+
+          <Button size="sm" onClick={handleSave} disabled={isPending || !workedOn.trim()}>
+            {isPending ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <Send className="size-3.5" />
+            )}
+            Save
+          </Button>
+        </div>
+      </div>
+    </section>
+  );
+}

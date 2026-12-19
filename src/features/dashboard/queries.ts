@@ -16,6 +16,8 @@ export type DashboardTaskSnapshot = {
   ownerName: string | null;
   dueDate: string | null;
   blockedReason: string | null;
+  position: number;
+  version: number;
 };
 
 export type DashboardProjectProgress = {
@@ -52,6 +54,7 @@ export type ManagementDashboardData = {
   upcomingDeadlines: DashboardTaskSnapshot[];
   projectProgress: DashboardProjectProgress[];
   teamWorkload: TeamWorkloadRow[];
+  myActiveTasks: DashboardTaskSnapshot[];
   recentActivities: ActivityFeedItem[];
 };
 
@@ -146,10 +149,21 @@ export async function getManagementDashboardData(
       ownerName: t.owner_id ? (base.profileMap.get(t.owner_id)?.fullName ?? null) : null,
       dueDate: t.due_date,
       blockedReason: t.blocked_reason,
+      position: t.position,
+      version: t.version,
     };
   };
 
   const activeProjectsList = base.projects.filter((p) => p.status === 'active');
+  const myCollabIds = new Set(
+    base.collabRows.filter((c) => c.user_id === callerUserId).map((c) => c.task_id),
+  );
+  const myActiveTasks = base.tasks
+    .filter(
+      (t) => t.status !== 'completed' && (t.owner_id === callerUserId || myCollabIds.has(t.id)),
+    )
+    .slice(0, 6)
+    .map(toSnapshot);
   const activeTasksList = base.tasks.filter((t) => t.status !== 'completed');
   const completedTasksList = base.tasks.filter((t) => t.status === 'completed');
   const overdueList = activeTasksList
@@ -206,6 +220,7 @@ export async function getManagementDashboardData(
     upcomingDeadlines,
     projectProgress: projectProgress.slice(0, 6),
     teamWorkload,
+    myActiveTasks,
     recentActivities: feed.items,
   };
 }
@@ -245,6 +260,8 @@ export async function getMemberDashboardData(
       ownerName: t.owner_id ? (base.profileMap.get(t.owner_id)?.fullName ?? null) : null,
       dueDate: t.due_date,
       blockedReason: t.blocked_reason,
+      position: t.position,
+      version: t.version,
     };
   };
 

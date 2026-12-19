@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 
+import { KNOWLEDGE_TABS } from '@/components/layout/nav-config';
 import { PageHeader } from '@/components/shared/page-header';
+import { SectionTabs } from '@/components/shared/section-tabs';
 import { NotesClient } from '@/features/notes/components/notes-client';
 import { listMyPersonalNotes } from '@/features/notes/queries';
 import { listProjectOptions } from '@/features/projects/queries';
@@ -20,9 +22,11 @@ export default async function MyNotesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="My Private Notes"
-        description="Your personal space for scratch notes, technical thoughts, ideas, research, and bookmarks."
+        eyebrow="Knowledge"
+        title="Private Notes"
+        description="Strictly private — only you can read or search these notes. Copy any note to Docs when ready."
       />
+      <SectionTabs items={KNOWLEDGE_TABS} />
       <NotesClient notes={notes} projects={projects} />
     </div>
   );

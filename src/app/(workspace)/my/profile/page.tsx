@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { CheckCircle2 } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, CheckCircle2, Target, TrendingUp } from 'lucide-react';
 
 import { PageHeader } from '@/components/shared/page-header';
 import { RoleBadge } from '@/components/shared/role-badge';
@@ -89,6 +90,42 @@ export default async function MyProfilePage({
           <SkillsEditor catalog={catalog} initialSkills={mySkills} />
         </CardContent>
       </Card>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Link
+          href="/my/goals"
+          className="bg-genz-surface border-genz-border-subtle hover:border-genz-border-lavender group flex items-center justify-between gap-3 rounded-[20px] border p-5 transition-[border-color]"
+        >
+          <div className="flex items-center gap-3">
+            <div className="bg-brand-soft border-genz-border-lavender text-genz-accent flex size-10 items-center justify-center rounded-xl border">
+              <Target className="size-4" />
+            </div>
+            <div>
+              <div className="font-display text-sm font-bold">My Goals</div>
+              <div className="text-genz-muted text-xs">
+                Track learning, growth, and delivery goals
+              </div>
+            </div>
+          </div>
+          <ArrowRight className="text-genz-muted group-hover:text-genz-accent size-4 transition-[color]" />
+        </Link>
+
+        <Link
+          href="/performance"
+          className="bg-genz-surface border-genz-border-subtle hover:border-genz-border-lavender group flex items-center justify-between gap-3 rounded-[20px] border p-5 transition-[border-color]"
+        >
+          <div className="flex items-center gap-3">
+            <div className="bg-brand-soft border-genz-border-lavender text-genz-accent flex size-10 items-center justify-center rounded-xl border">
+              <TrendingUp className="size-4" />
+            </div>
+            <div>
+              <div className="font-display text-sm font-bold">My Growth &amp; Reviews</div>
+              <div className="text-genz-muted text-xs">Private feedback &amp; self-reflections</div>
+            </div>
+          </div>
+          <ArrowRight className="text-genz-muted group-hover:text-genz-accent size-4 transition-[color]" />
+        </Link>
+      </div>
     </div>
   );
 }

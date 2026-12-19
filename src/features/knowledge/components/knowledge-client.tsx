@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { BookOpen, Loader2, Plus, Search } from 'lucide-react';
+import { BookOpen, ChevronDown, Loader2, Plus, Search } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { RichTextEditor } from '@/components/editor/rich-text-editor';
@@ -40,6 +40,7 @@ import {
 } from '@/lib/auth/permissions';
 import { formatRelativeTime } from '@/lib/dates';
 import { EMPTY_TIPTAP_DOC, type TipTapNode } from '@/lib/tiptap';
+import { cn } from '@/lib/utils';
 
 interface KnowledgeClientProps {
   articles: KnowledgeArticleListItem[];
@@ -55,6 +56,7 @@ export function KnowledgeClient({ articles, projects, currentUserId }: Knowledge
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [projectFilter, setProjectFilter] = useState('all');
   const [createOpen, setCreateOpen] = useState(false);
+  const [showMore, setShowMore] = useState(false);
 
   // New article state
   const [title, setTitle] = useState('');
@@ -269,21 +271,23 @@ export function KnowledgeClient({ articles, projects, currentUserId }: Knowledge
           </DialogHeader>
 
           <div className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="art-title">Title</Label>
-              <Input
-                id="art-title"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="ADR-001: Offline Sync Strategy for AgriX"
-              />
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label>Category</Label>
+            <div className="grid gap-2.5 sm:grid-cols-3">
+              <div className="space-y-1 sm:col-span-2">
+                <Label htmlFor="art-title" className="text-[11px]">
+                  Title
+                </Label>
+                <Input
+                  id="art-title"
+                  autoFocus
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. Offline Sync Strategy"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px]">Category</Label>
                 <Select value={category} onValueChange={(v) => setCategory(v as KnowledgeCategory)}>
-                  <SelectTrigger>
+                  <SelectTrigger className="h-10 text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -295,48 +299,73 @@ export function KnowledgeClient({ articles, projects, currentUserId }: Knowledge
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-1.5">
-                <Label>Project (optional)</Label>
-                <Select value={projectId} onValueChange={setProjectId}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">General / Org-wide</SelectItem>
-                    {projects.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.code} · {p.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-[11px]">Content</Label>
+              <RichTextEditor value={content} onChange={setContent} minHeightClass="min-h-40" />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowMore((prev) => !prev)}
+              className="text-genz-accent hover:text-genz-accent-hover inline-flex cursor-pointer items-center gap-1 text-xs font-medium transition-[color] duration-150"
+            >
+              <ChevronDown
+                className={cn(
+                  'size-3.5 transition-transform duration-150',
+                  showMore && 'rotate-180',
+                )}
+              />
+              {showMore ? 'Hide details' : 'More options (project, summary, tags)'}
+            </button>
+
+            {showMore ? (
+              <div className="border-genz-border-subtle bg-genz-stone/40 space-y-3 rounded-2xl border p-4">
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Project (optional)</Label>
+                  <Select value={projectId} onValueChange={setProjectId}>
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">General / Org-wide</SelectItem>
+                      {projects.map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          {p.code} · {p.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="art-excerpt" className="text-[11px]">
+                    Summary (optional)
+                  </Label>
+                  <Input
+                    id="art-excerpt"
+                    value={excerpt}
+                    onChange={(e) => setExcerpt(e.target.value)}
+                    placeholder="Short summary for cards..."
+                    className="h-9 text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="art-tags" className="text-[11px]">
+                    Tags (comma-separated)
+                  </Label>
+                  <Input
+                    id="art-tags"
+                    value={tagsRaw}
+                    onChange={(e) => setTagsRaw(e.target.value)}
+                    placeholder="flutter, architecture"
+                    className="h-9 text-xs"
+                  />
+                </div>
               </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="art-excerpt">Summary</Label>
-              <Input
-                id="art-excerpt"
-                value={excerpt}
-                onChange={(e) => setExcerpt(e.target.value)}
-                placeholder="Short summary shown on cards and feed highlights..."
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Content</Label>
-              <RichTextEditor value={content} onChange={setContent} minHeightClass="min-h-48" />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="art-tags">Tags (comma-separated)</Label>
-              <Input
-                id="art-tags"
-                value={tagsRaw}
-                onChange={(e) => setTagsRaw(e.target.value)}
-                placeholder="flutter, offline-sync, architecture"
-              />
-            </div>
+            ) : null}
           </div>
 
           <DialogFooter>

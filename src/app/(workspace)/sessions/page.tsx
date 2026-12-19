@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import { addDays, format, getDay } from 'date-fns';
 
+import { KNOWLEDGE_TABS } from '@/components/layout/nav-config';
 import { PageHeader } from '@/components/shared/page-header';
+import { SectionTabs } from '@/components/shared/section-tabs';
 import { listTeamMembers } from '@/features/organization/queries';
 import { listProjectOptions, type PersonSummary } from '@/features/projects/queries';
 import { SessionsClient } from '@/features/sessions/components/sessions-client';
@@ -61,9 +63,11 @@ export default async function SessionsPage({
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Meetings & Sessions"
-        description="Track weekly team meeting cadence, Friday peer-to-peer knowledge sharing, materials, and topic suggestions."
+        eyebrow="Knowledge"
+        title="Sessions"
+        description="Weekly team meetings, Friday knowledge-sharing talks, materials, and topic ideas."
       />
+      <SectionTabs items={KNOWLEDGE_TABS} />
       <SessionsClient
         sessions={sessionData.sessions}
         suggestions={suggestions}

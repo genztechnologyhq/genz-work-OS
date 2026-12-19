@@ -25,18 +25,18 @@ import { Input } from '@/components/ui/input';
 import { searchWorkspaceAction, type WorkspaceSearchResult } from '@/features/search/actions';
 
 const QUICK_LINKS = [
-  { label: 'Overview', href: '/overview', icon: LayoutDashboard },
+  { label: 'Home', href: '/overview', icon: LayoutDashboard },
+  { label: 'Activity', href: '/activity', icon: Activity },
   { label: 'Projects', href: '/projects', icon: FolderKanban },
-  { label: 'My Tasks', href: '/my-tasks', icon: CheckSquare },
-  { label: 'Activity Feed', href: '/activity', icon: Activity },
-  { label: 'Work Journal', href: '/journal', icon: NotebookPen },
-  { label: 'Knowledge Hub', href: '/knowledge', icon: BookOpen },
-  { label: 'Learning & Development', href: '/learning', icon: GraduationCap },
-  { label: 'Meetings & Sessions', href: '/sessions', icon: CalendarDays },
+  { label: 'My Work · Tasks', href: '/my-tasks', icon: CheckSquare },
+  { label: 'My Work · Journal', href: '/journal', icon: NotebookPen },
+  { label: 'My Work · Goals', href: '/my/goals', icon: Target },
+  { label: 'Knowledge · Docs', href: '/knowledge', icon: BookOpen },
+  { label: 'Knowledge · Learning', href: '/learning', icon: GraduationCap },
+  { label: 'Knowledge · Sessions', href: '/sessions', icon: CalendarDays },
+  { label: 'Knowledge · Private Notes', href: '/my/notes', icon: StickyNote },
   { label: 'Team Directory', href: '/team', icon: Users },
   { label: 'Performance & Growth', href: '/performance', icon: TrendingUp },
-  { label: 'My Goals', href: '/my/goals', icon: Target },
-  { label: 'My Private Notes', href: '/my/notes', icon: StickyNote },
 ] as const;
 
 function resultIcon(entityType: string) {

@@ -2,15 +2,11 @@ import type { LucideIcon } from 'lucide-react';
 import {
   Activity,
   BookOpen,
-  CalendarDays,
-  CheckSquare,
+  Briefcase,
   FolderKanban,
-  GraduationCap,
-  LayoutDashboard,
-  NotebookPen,
+  Home,
   Settings,
-  StickyNote,
-  Target,
+  ShieldCheck,
   TrendingUp,
   UserCircle,
   Users,
@@ -20,28 +16,58 @@ export interface NavItem {
   label: string;
   href: string;
   icon: LucideIcon;
+  matchPrefixes?: readonly string[];
   phaseBadge?: string;
 }
 
+/**
+ * Simplified 6-item primary navigation: Less Administration. More Building.
+ * Existing sub-routes remain intact and map cleanly to their parent hub.
+ */
 export const WORKSPACE_NAV_ITEMS: readonly NavItem[] = [
-  { label: 'Overview', href: '/overview', icon: LayoutDashboard },
-  { label: 'Projects', href: '/projects', icon: FolderKanban },
-  { label: 'My Tasks', href: '/my-tasks', icon: CheckSquare },
-  { label: 'Activity Feed', href: '/activity', icon: Activity },
-  { label: 'Work Journal', href: '/journal', icon: NotebookPen },
-  { label: 'Knowledge Hub', href: '/knowledge', icon: BookOpen },
-  { label: 'Learning & Dev', href: '/learning', icon: GraduationCap },
-  { label: 'Meetings & Sessions', href: '/sessions', icon: CalendarDays },
-  { label: 'Team', href: '/team', icon: Users },
-  { label: 'Performance', href: '/performance', icon: TrendingUp },
+  { label: 'Home', href: '/overview', icon: Home, matchPrefixes: ['/overview'] },
+  { label: 'Activity', href: '/activity', icon: Activity, matchPrefixes: ['/activity'] },
+  { label: 'Projects', href: '/projects', icon: FolderKanban, matchPrefixes: ['/projects'] },
+  {
+    label: 'My Work',
+    href: '/my-tasks',
+    icon: Briefcase,
+    matchPrefixes: ['/my-tasks', '/journal', '/my/goals'],
+  },
+  {
+    label: 'Knowledge',
+    href: '/knowledge',
+    icon: BookOpen,
+    matchPrefixes: ['/knowledge', '/learning', '/sessions', '/my/notes'],
+  },
+  { label: 'My Profile', href: '/my/profile', icon: UserCircle, matchPrefixes: ['/my/profile'] },
 ] as const;
 
-export const PERSONAL_NAV_ITEMS: readonly NavItem[] = [
-  { label: 'My Profile', href: '/my/profile', icon: UserCircle },
-  { label: 'My Goals', href: '/my/goals', icon: Target },
-  { label: 'My Private Notes', href: '/my/notes', icon: StickyNote },
+export const TEAM_AND_MANAGE_ITEMS: readonly NavItem[] = [
+  { label: 'Team', href: '/team', icon: Users, matchPrefixes: ['/team'] },
+  { label: 'Performance', href: '/performance', icon: TrendingUp, matchPrefixes: ['/performance'] },
 ] as const;
+
+export const ADMIN_NAV_ITEM: NavItem = {
+  label: 'Admin',
+  href: '/settings/admin',
+  icon: ShieldCheck,
+  matchPrefixes: ['/settings/admin'],
+};
 
 export const FOOTER_NAV_ITEMS: readonly NavItem[] = [
-  { label: 'Settings', href: '/settings', icon: Settings },
+  { label: 'Settings', href: '/settings', icon: Settings, matchPrefixes: ['/settings'] },
+] as const;
+
+export const MY_WORK_TABS = [
+  { label: 'Tasks', href: '/my-tasks' },
+  { label: 'Journal', href: '/journal' },
+  { label: 'Goals', href: '/my/goals' },
+] as const;
+
+export const KNOWLEDGE_TABS = [
+  { label: 'Docs', href: '/knowledge' },
+  { label: 'Learning', href: '/learning' },
+  { label: 'Sessions', href: '/sessions' },
+  { label: 'Private Notes', href: '/my/notes' },
 ] as const;

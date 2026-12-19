@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 
+import { MY_WORK_TABS } from '@/components/layout/nav-config';
 import { PageHeader } from '@/components/shared/page-header';
+import { SectionTabs } from '@/components/shared/section-tabs';
 import { GoalsClient } from '@/features/learning/components/goals-client';
 import { listMyGoals, listPerformanceDimensions } from '@/features/learning/queries';
 import { listSkillsCatalog } from '@/features/organization/queries';
@@ -21,9 +23,11 @@ export default async function MyGoalsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="My Work"
         title="My Goals"
-        description="Unified learning, professional growth, and delivery goals tracked across your journey at GenZ."
+        description="Simple learning, growth, and delivery goals you want to focus on."
       />
+      <SectionTabs items={MY_WORK_TABS} />
       <GoalsClient goals={goals} skills={skills} dimensions={dimensions} />
     </div>
   );
