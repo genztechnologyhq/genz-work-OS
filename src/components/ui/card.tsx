@@ -7,7 +7,7 @@ export function Card({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="card"
       className={cn(
-        'bg-card text-card-foreground flex flex-col gap-5 rounded-[20px] border border-black/[0.06] p-6 dark:border-white/[0.07]',
+        'bg-genz-surface text-genz-dark-text border-genz-border-subtle flex flex-col gap-4 rounded-2xl border p-5 shadow-[0_1px_2px_rgba(33,22,41,0.04)] dark:shadow-[0_1px_0_rgba(255,255,255,0.02)_inset]',
         className,
       )}
       {...props}
@@ -17,7 +17,7 @@ export function Card({ className, ...props }: React.ComponentProps<'div'>) {
 
 export function CardHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return (
-    <div data-slot="card-header" className={cn('flex flex-col gap-1.5', className)} {...props} />
+    <div data-slot="card-header" className={cn('flex flex-col gap-1', className)} {...props} />
   );
 }
 
@@ -25,7 +25,10 @@ export function CardTitle({ className, ...props }: React.ComponentProps<'h2'>) {
   return (
     <h2
       data-slot="card-title"
-      className={cn('font-display text-base leading-snug font-bold tracking-[-0.025em]', className)}
+      className={cn(
+        'font-display text-genz-dark-text text-[15px] leading-snug font-bold tracking-[-0.02em]',
+        className,
+      )}
       {...props}
     />
   );
@@ -35,7 +38,7 @@ export function CardDescription({ className, ...props }: React.ComponentProps<'p
   return (
     <p
       data-slot="card-description"
-      className={cn('text-muted-foreground text-sm leading-relaxed', className)}
+      className={cn('text-genz-body-secondary text-[13px] leading-relaxed', className)}
       {...props}
     />
   );

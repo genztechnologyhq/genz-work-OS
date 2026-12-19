@@ -137,11 +137,11 @@ export function InlineQuickLog({ projects, tasks, todayIso }: InlineQuickLogProp
   return (
     <section
       aria-label="Quick work log"
-      className="bg-genz-surface border-genz-border-subtle focus-within:border-genz-border-lavender rounded-[22px] border p-4 transition-[border-color] duration-150 ease-out sm:p-5"
+      className="bg-genz-surface border-genz-border-subtle focus-within:border-genz-border-lavender rounded-2xl border p-4 shadow-[0_1px_2px_rgba(33,22,41,0.04)] transition-[border-color] duration-150 ease-out sm:p-5 dark:shadow-none"
     >
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-genz-accent font-mono text-[11px] font-semibold tracking-[0.14em] uppercase">
+          <span className="text-genz-accent font-mono text-[11px] font-semibold tracking-[0.12em] uppercase">
             Quick update
           </span>
           <div className="flex items-center gap-3">
@@ -151,11 +151,13 @@ export function InlineQuickLog({ projects, tasks, todayIso }: InlineQuickLogProp
                 Saved
               </span>
             ) : (
-              <span className="text-genz-muted hidden text-[11px] sm:inline">⌘Enter to post</span>
+              <span className="text-muted-foreground hidden text-[11px] sm:inline">
+                ⌘Enter to save
+              </span>
             )}
             <Link
               href="/journal"
-              className="text-genz-muted hover:text-genz-dark-text text-[11px] transition-[color] duration-150"
+              className="text-muted-foreground hover:text-foreground text-[11px] transition-[color] duration-150"
             >
               History
             </Link>
@@ -172,11 +174,11 @@ export function InlineQuickLog({ projects, tasks, todayIso }: InlineQuickLogProp
             }
           }}
           placeholder="What did you work on? e.g. Implemented AgriX auth API and fixed signup validation."
-          className="border-0 bg-transparent px-0 py-0 text-sm leading-relaxed shadow-none focus-visible:ring-0 sm:min-h-16"
+          className="min-h-14 border-0 bg-transparent px-0 py-0 text-[13px] leading-relaxed shadow-none focus-visible:ring-0"
         />
 
         {showMore ? (
-          <div className="border-genz-border-subtle bg-genz-stone/40 space-y-2.5 rounded-2xl border p-3.5">
+          <div className="border-border bg-muted/30 space-y-2 rounded-md border p-3">
             <div className="grid gap-2.5 sm:grid-cols-2">
               <Input
                 value={accomplished}
@@ -229,8 +231,8 @@ export function InlineQuickLog({ projects, tasks, todayIso }: InlineQuickLogProp
           </div>
         ) : null}
 
-        <div className="border-genz-border-subtle flex flex-wrap items-center justify-between gap-2.5 border-t pt-3">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="border-border flex flex-wrap items-center justify-between gap-2 border-t pt-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <Select
               value={projectId}
               onValueChange={(v) => {
@@ -238,7 +240,7 @@ export function InlineQuickLog({ projects, tasks, todayIso }: InlineQuickLogProp
                 setTaskId('none');
               }}
             >
-              <SelectTrigger className="h-8 w-auto min-w-36 max-w-48 rounded-full text-xs">
+              <SelectTrigger className="h-7 w-auto max-w-48 min-w-32 rounded-md text-xs">
                 <SelectValue placeholder="No project" />
               </SelectTrigger>
               <SelectContent>
@@ -254,32 +256,32 @@ export function InlineQuickLog({ projects, tasks, todayIso }: InlineQuickLogProp
             <div
               role="group"
               aria-label="Visibility"
-              className="bg-genz-stone border-genz-border-subtle inline-flex items-center rounded-full border p-0.5"
+              className="bg-muted/60 border-border inline-flex items-center rounded-md border p-0.5"
             >
               <button
                 type="button"
                 onClick={() => setVisibility('team')}
                 className={cn(
-                  'inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition-[background-color,color] duration-150',
+                  'inline-flex h-6 cursor-pointer items-center gap-1 rounded-[4px] px-2 text-[11px] font-medium transition-[background-color,color] duration-150',
                   visibility === 'team'
-                    ? 'bg-genz-surface text-genz-dark-text'
-                    : 'text-genz-muted hover:text-genz-dark-text',
+                    ? 'bg-background text-foreground shadow-2xs'
+                    : 'text-muted-foreground hover:text-foreground',
                 )}
               >
-                <Users className="size-3" />
+                <Users className="size-3" strokeWidth={1.75} />
                 Team
               </button>
               <button
                 type="button"
                 onClick={() => setVisibility('managers')}
                 className={cn(
-                  'inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition-[background-color,color] duration-150',
+                  'inline-flex h-6 cursor-pointer items-center gap-1 rounded-[4px] px-2 text-[11px] font-medium transition-[background-color,color] duration-150',
                   visibility === 'managers'
-                    ? 'bg-genz-surface text-genz-dark-text'
-                    : 'text-genz-muted hover:text-genz-dark-text',
+                    ? 'bg-background text-foreground shadow-2xs'
+                    : 'text-muted-foreground hover:text-foreground',
                 )}
               >
-                <Lock className="size-3" />
+                <Lock className="size-3" strokeWidth={1.75} />
                 Managers
               </button>
             </div>
@@ -287,7 +289,7 @@ export function InlineQuickLog({ projects, tasks, todayIso }: InlineQuickLogProp
             <button
               type="button"
               onClick={() => setShowMore((prev) => !prev)}
-              className="text-genz-muted hover:text-genz-accent inline-flex cursor-pointer items-center gap-1 px-1.5 text-xs transition-[color] duration-150"
+              className="text-muted-foreground hover:text-foreground inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-2 text-xs transition-[color] duration-150"
             >
               <ChevronDown
                 className={cn(
@@ -299,11 +301,16 @@ export function InlineQuickLog({ projects, tasks, todayIso }: InlineQuickLogProp
             </button>
           </div>
 
-          <Button size="sm" onClick={handleSave} disabled={isPending || !workedOn.trim()}>
+          <Button
+            size="sm"
+            className="h-8 px-3.5 text-xs"
+            onClick={handleSave}
+            disabled={isPending || !workedOn.trim()}
+          >
             {isPending ? (
-              <Loader2 className="size-3.5 animate-spin" />
+              <Loader2 className="size-3 animate-spin" />
             ) : (
-              <Send className="size-3.5" />
+              <Send className="size-3" strokeWidth={1.75} />
             )}
             Save
           </Button>

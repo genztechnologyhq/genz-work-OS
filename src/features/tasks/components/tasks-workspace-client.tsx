@@ -185,9 +185,9 @@ export function TasksWorkspaceClient({
                   type="button"
                   onClick={() => setView(opt.id)}
                   className={cn(
-                    'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-[background-color,color] duration-150 ease-out',
+                    'inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-[4px] px-2.5 text-xs font-medium transition-[background-color,color] duration-150 ease-out',
                     view === opt.id
-                      ? 'bg-background text-foreground shadow-xs'
+                      ? 'bg-background text-foreground shadow-2xs'
                       : 'text-muted-foreground hover:text-foreground',
                   )}
                 >

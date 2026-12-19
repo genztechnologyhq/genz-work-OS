@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, Loader2, Sparkles } from 'lucide-react';
+import { Check, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -172,7 +172,6 @@ export function SkillsEditor({ catalog, initialSkills }: SkillsEditorProps) {
                           : 'bg-background text-muted-foreground hover:text-foreground',
                       )}
                     >
-                      <Sparkles className="size-3" />
                       Interest
                     </button>
                   </div>

@@ -137,7 +137,7 @@ export function TaskCalendarView({
                 {dayMilestones.map((m) => (
                   <div
                     key={m.id}
-                    className="bg-brand-soft text-genz-accent border-genz-border-lavender flex items-center gap-1 truncate rounded-full border px-2 py-0.5 text-[10px] font-medium"
+                    className="bg-brand-soft text-genz-accent border-genz-border-lavender flex items-center gap-1 truncate rounded border px-1.5 py-0.5 text-[10px] font-medium"
                   >
                     <Flag className="size-2.5 shrink-0" />
                     <span className="truncate">{m.title}</span>

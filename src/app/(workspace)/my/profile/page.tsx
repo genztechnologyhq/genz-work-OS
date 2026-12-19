@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight, CheckCircle2, Target, TrendingUp } from 'lucide-react';
+import { ArrowRight, CheckCircle2 } from 'lucide-react';
 
 import { PageHeader } from '@/components/shared/page-header';
 import { RoleBadge } from '@/components/shared/role-badge';
@@ -91,20 +91,15 @@ export default async function MyProfilePage({
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="bg-genz-surface border-genz-border-subtle divide-genz-border-subtle divide-y overflow-hidden rounded-2xl border shadow-[0_1px_2px_rgba(33,22,41,0.04)] dark:shadow-none">
         <Link
           href="/my/goals"
-          className="bg-genz-surface border-genz-border-subtle hover:border-genz-border-lavender group flex items-center justify-between gap-3 rounded-[20px] border p-5 transition-[border-color]"
+          className="hover:bg-genz-stone/50 group flex items-center justify-between gap-3 px-5 py-4 transition-[background-color]"
         >
-          <div className="flex items-center gap-3">
-            <div className="bg-brand-soft border-genz-border-lavender text-genz-accent flex size-10 items-center justify-center rounded-xl border">
-              <Target className="size-4" />
-            </div>
-            <div>
-              <div className="font-display text-sm font-bold">My Goals</div>
-              <div className="text-genz-muted text-xs">
-                Track learning, growth, and delivery goals
-              </div>
+          <div>
+            <div className="font-display text-genz-dark-text text-sm font-bold">My Goals</div>
+            <div className="text-genz-muted text-xs">
+              Track learning, growth, and delivery goals
             </div>
           </div>
           <ArrowRight className="text-genz-muted group-hover:text-genz-accent size-4 transition-[color]" />
@@ -112,16 +107,13 @@ export default async function MyProfilePage({
 
         <Link
           href="/performance"
-          className="bg-genz-surface border-genz-border-subtle hover:border-genz-border-lavender group flex items-center justify-between gap-3 rounded-[20px] border p-5 transition-[border-color]"
+          className="hover:bg-genz-stone/50 group flex items-center justify-between gap-3 px-5 py-4 transition-[background-color]"
         >
-          <div className="flex items-center gap-3">
-            <div className="bg-brand-soft border-genz-border-lavender text-genz-accent flex size-10 items-center justify-center rounded-xl border">
-              <TrendingUp className="size-4" />
+          <div>
+            <div className="font-display text-genz-dark-text text-sm font-bold">
+              My Growth &amp; Reviews
             </div>
-            <div>
-              <div className="font-display text-sm font-bold">My Growth &amp; Reviews</div>
-              <div className="text-genz-muted text-xs">Private feedback &amp; self-reflections</div>
-            </div>
+            <div className="text-genz-muted text-xs">Private feedback &amp; self-reflections</div>
           </div>
           <ArrowRight className="text-genz-muted group-hover:text-genz-accent size-4 transition-[color]" />
         </Link>

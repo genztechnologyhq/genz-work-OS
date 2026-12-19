@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Calendar, FolderKanban, Lock, Plus, Search } from 'lucide-react';
+import { Lock, Plus, Search } from 'lucide-react';
 
 import { EmptyState } from '@/components/shared/empty-state';
 import { UserAvatar } from '@/components/shared/user-avatar';
@@ -121,7 +121,6 @@ export function ProjectsClient({
 
       {filtered.length === 0 ? (
         <EmptyState
-          icon={FolderKanban}
           title={projects.length === 0 ? 'No projects yet' : 'No matching projects'}
           description={
             projects.length === 0
@@ -131,101 +130,111 @@ export function ProjectsClient({
           action={
             canCreate && projects.length === 0 ? (
               <Button size="sm" onClick={() => setCreateOpen(true)}>
-                <Plus className="size-4" />
+                <Plus className="size-3.5" />
                 Create first project
               </Button>
             ) : null
           }
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((project) => {
-            const pct =
-              project.totalTasks > 0
-                ? Math.round((project.completedTasks / project.totalTasks) * 100)
-                : 0;
-            return (
-              <Link
-                key={project.id}
-                href={`/projects/${project.id}`}
-                className="bg-card hover:border-foreground/25 group flex h-full flex-col justify-between gap-4 rounded-xl border p-5 transition-colors"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 font-mono text-[11px] font-medium">
+        <div className="bg-genz-surface border-genz-border-subtle overflow-x-auto rounded-2xl border shadow-[0_1px_2px_rgba(33,22,41,0.04)] dark:shadow-none">
+          <table className="w-full min-w-[680px] border-collapse text-left">
+            <thead>
+              <tr className="border-genz-border-subtle bg-genz-stone/50 text-genz-muted border-b text-[11px] font-medium">
+                <th className="py-2.5 pr-3 pl-4">Project</th>
+                <th className="px-3 py-2.5">Status</th>
+                <th className="px-3 py-2.5">Type</th>
+                <th className="px-3 py-2.5">Priority</th>
+                <th className="px-3 py-2.5">Progress</th>
+                <th className="px-3 py-2.5">Team</th>
+                <th className="py-2.5 pr-4 pl-3 text-right">Target</th>
+              </tr>
+            </thead>
+            <tbody className="divide-genz-border-subtle divide-y">
+              {filtered.map((project) => {
+                const pct =
+                  project.totalTasks > 0
+                    ? Math.round((project.completedTasks / project.totalTasks) * 100)
+                    : 0;
+                return (
+                  <tr
+                    key={project.id}
+                    className="group hover:bg-genz-stone/40 transition-[background-color] duration-150"
+                  >
+                    <td className="py-3 pr-3 pl-4">
+                      <Link
+                        href={`/projects/${project.id}`}
+                        className="flex min-w-0 items-center gap-2.5"
+                      >
+                        <span className="bg-genz-stone text-genz-muted shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-medium">
                           {project.code}
                         </span>
+                        <span className="text-genz-dark-text group-hover:text-genz-accent truncate text-[13px] font-semibold transition-[color]">
+                          {project.name}
+                        </span>
                         {project.visibility === 'restricted' ? (
-                          <span className="text-muted-foreground inline-flex items-center gap-1 text-[11px]">
-                            <Lock className="size-3" />
-                            Private
+                          <Lock
+                            className="text-genz-muted size-3 shrink-0"
+                            aria-label="Private project"
+                          />
+                        ) : null}
+                        {project.blockedTasks > 0 ? (
+                          <Badge variant="destructive" className="shrink-0">
+                            {project.blockedTasks} blocked
+                          </Badge>
+                        ) : null}
+                      </Link>
+                    </td>
+                    <td className="px-3 py-3">
+                      <ProjectStatusBadge status={project.status} />
+                    </td>
+                    <td className="px-3 py-3">
+                      <ProjectTypeBadge type={project.projectType} />
+                    </td>
+                    <td className="px-3 py-3">
+                      <PriorityBadge priority={project.priority} />
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className="bg-genz-stone h-1.5 w-20 overflow-hidden rounded-full">
+                          <div
+                            className="bg-genz-cta dark:bg-genz-accent h-full rounded-full transition-[width] duration-200 ease-out"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <span className="text-genz-muted text-[11px] tabular-nums">
+                          {project.completedTasks}/{project.totalTasks}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="flex -space-x-1.5">
+                        {project.members.slice(0, 4).map((m) => (
+                          <UserAvatar
+                            key={m.userId}
+                            name={m.fullName}
+                            src={m.avatarUrl}
+                            size="sm"
+                            className="ring-genz-surface size-6 ring-2"
+                          />
+                        ))}
+                        {project.memberCount > 4 ? (
+                          <span className="bg-genz-stone text-genz-muted ring-genz-surface flex size-6 items-center justify-center rounded-full text-[10px] font-medium ring-2">
+                            +{project.memberCount - 4}
                           </span>
                         ) : null}
                       </div>
-                      <h2 className="group-hover:text-brand truncate text-base font-semibold tracking-tight transition-colors">
-                        {project.name}
-                      </h2>
-                    </div>
-                    <ProjectStatusBadge status={project.status} />
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <ProjectTypeBadge type={project.projectType} />
-                    <PriorityBadge priority={project.priority} />
-                    {project.blockedTasks > 0 ? (
-                      <Badge variant="destructive">{project.blockedTasks} blocked</Badge>
-                    ) : null}
-                  </div>
-                </div>
-
-                <div className="space-y-3 border-t pt-3.5">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-muted-foreground">
-                        {project.completedTasks} / {project.totalTasks} tasks completed
-                      </span>
-                      <span className="font-medium tabular-nums">{pct}%</span>
-                    </div>
-                    <div className="bg-muted h-1.5 overflow-hidden rounded-full">
-                      <div
-                        className="bg-genz-cta h-full rounded-full transition-[width] duration-300 ease-out"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <div className="flex -space-x-2">
-                      {project.members.slice(0, 4).map((m) => (
-                        <UserAvatar
-                          key={m.userId}
-                          name={m.fullName}
-                          src={m.avatarUrl}
-                          size="sm"
-                          className="ring-2 ring-card"
-                        />
-                      ))}
-                      {project.memberCount > 4 ? (
-                        <span className="bg-muted text-muted-foreground ring-card flex size-7 items-center justify-center rounded-full text-[10px] font-medium ring-2">
-                          +{project.memberCount - 4}
-                        </span>
-                      ) : null}
-                    </div>
-                    {project.targetCompletionDate ? (
-                      <span className="text-muted-foreground inline-flex items-center gap-1 tabular-nums">
-                        <Calendar className="size-3" />
-                        {formatDateOnly(project.targetCompletionDate)}
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground">No target date</span>
-                    )}
-                  </div>
-                </div>
-              </Link>
-            );
-          })}
+                    </td>
+                    <td className="text-genz-muted py-3 pr-4 pl-3 text-right text-xs tabular-nums">
+                      {project.targetCompletionDate
+                        ? formatDateOnly(project.targetCompletionDate)
+                        : '—'}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
 

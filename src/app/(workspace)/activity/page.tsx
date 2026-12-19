@@ -30,10 +30,10 @@ export default async function ActivityPage() {
     }));
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-2xl space-y-5">
       <PageHeader
         title="Activity Feed"
-        description="Chronological story of projects, milestones, tasks, comments, and deliveries across GenZ."
+        description="Scroll through live updates as projects, tasks, journals, and docs move forward across GenZ."
       />
       <ActivityFeedClient
         initialPage={initialPage}
@@ -41,6 +41,11 @@ export default async function ActivityPage() {
         teamMembers={teamMembers}
         orgId={ctx.organization.id}
         orgTimezone={ctx.organization.timezone}
+        currentUser={{
+          id: ctx.userId,
+          name: ctx.profile.display_name?.trim() || ctx.profile.full_name,
+          avatarUrl: ctx.avatarUrl,
+        }}
       />
     </div>
   );

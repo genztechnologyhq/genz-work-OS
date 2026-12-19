@@ -318,6 +318,22 @@
   z-index: 9999;
 }
 
+/* Subtle themed thin scrollbar for scrollable social feeds */
+.genz-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--genz-border-lavender) transparent;
+}
+.genz-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.genz-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.genz-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--genz-border-lavender);
+  border-radius: 9999px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

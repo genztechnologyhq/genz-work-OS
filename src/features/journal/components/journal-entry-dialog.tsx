@@ -461,7 +461,7 @@ export function JournalEntryDialog({
             <div
               role="group"
               aria-label="Visibility when submitted"
-              className="bg-genz-stone border-genz-border-subtle inline-flex items-center rounded-full border p-0.5"
+              className="bg-muted/60 border-border inline-flex items-center rounded-md border p-0.5"
             >
               <button
                 type="button"
@@ -470,14 +470,14 @@ export function JournalEntryDialog({
                   setVisibility('managers');
                 }}
                 className={cn(
-                  'inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition-[background-color,color] duration-150 ease-out',
+                  'inline-flex h-6 cursor-pointer items-center gap-1 rounded-[4px] px-2 text-[11px] font-medium transition-[background-color,color] duration-150 ease-out',
                   visibility === 'managers'
-                    ? 'bg-genz-surface text-genz-dark-text'
-                    : 'text-genz-muted hover:text-genz-dark-text',
+                    ? 'bg-background text-foreground shadow-2xs'
+                    : 'text-muted-foreground hover:text-foreground',
                 )}
                 title="Visible to you, Founder/PM, and lead of the linked project"
               >
-                <Lock className="size-3" />
+                <Lock className="size-3" strokeWidth={1.75} />
                 Managers
               </button>
               <button
@@ -487,14 +487,14 @@ export function JournalEntryDialog({
                   setVisibility('team');
                 }}
                 className={cn(
-                  'inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition-[background-color,color] duration-150 ease-out',
+                  'inline-flex h-6 cursor-pointer items-center gap-1 rounded-[4px] px-2 text-[11px] font-medium transition-[background-color,color] duration-150 ease-out',
                   visibility === 'team'
-                    ? 'bg-genz-surface text-genz-dark-text'
-                    : 'text-genz-muted hover:text-genz-dark-text',
+                    ? 'bg-background text-foreground shadow-2xs'
+                    : 'text-muted-foreground hover:text-foreground',
                 )}
                 title="Shared with GenZ team & Activity Feed"
               >
-                <Users className="size-3" />
+                <Users className="size-3" strokeWidth={1.75} />
                 Team
               </button>
             </div>

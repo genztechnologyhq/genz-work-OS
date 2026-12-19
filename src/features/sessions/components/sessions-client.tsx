@@ -9,11 +9,9 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock,
-  Lightbulb,
   Loader2,
   MapPin,
   Plus,
-  Sparkles,
   ThumbsUp,
   Trash2,
   UserCheck,
@@ -440,7 +438,6 @@ export function SessionsClient({
             <span className="text-muted-foreground text-xs font-medium">
               Next Friday knowledge sharing
             </span>
-            <Sparkles className="text-brand size-4" />
           </div>
           {nextFridaySession ? (
             <Link href={`/sessions/${nextFridaySession.id}`} className="group mt-2 block space-y-1">
@@ -462,7 +459,6 @@ export function SessionsClient({
         <Card className="p-4">
           <div className="flex items-center justify-between">
             <span className="text-muted-foreground text-xs font-medium">Open topic queue</span>
-            <Lightbulb className="text-amber-600 dark:text-amber-400 size-4" />
           </div>
           <div className="mt-2 flex items-baseline gap-1.5">
             <span className="text-2xl font-semibold tabular-nums">{openSuggestionsCount}</span>
@@ -488,7 +484,6 @@ export function SessionsClient({
 
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => setSuggestOpen(true)}>
-              <Lightbulb className="size-3.5" />
               Suggest topic or guest
             </Button>
             {canScheduleSessions ? (
@@ -582,7 +577,6 @@ export function SessionsClient({
         <TabsContent value="suggestions" className="space-y-3">
           {sortedSuggestions.length === 0 ? (
             <EmptyState
-              icon={Lightbulb}
               title="No topic or guest suggestions yet"
               description="Share an internal engineering topic or recommend an external practitioner to invite for Friday sharing."
               action={

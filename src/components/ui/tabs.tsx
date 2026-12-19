@@ -20,7 +20,7 @@ export function TabsList({ className, ...props }: React.ComponentProps<typeof Ta
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
-        'bg-genz-stone border-genz-border-subtle text-genz-muted inline-flex h-10 w-fit items-center justify-center rounded-full border p-1',
+        'border-border inline-flex h-9 w-fit items-center gap-4 border-b bg-transparent p-0',
         className,
       )}
       {...props}
@@ -36,7 +36,7 @@ export function TabsTrigger({
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(
-        'inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-medium whitespace-nowrap cursor-pointer transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-genz-surface data-[state=active]:text-genz-dark-text',
+        'relative -mb-px inline-flex h-9 items-center justify-center gap-1.5 border-b-2 border-transparent px-1 text-[13px] font-medium whitespace-nowrap cursor-pointer text-muted-foreground transition-[color,border-color] duration-150 ease-out hover:text-foreground disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-genz-accent data-[state=active]:text-foreground',
         className,
       )}
       {...props}

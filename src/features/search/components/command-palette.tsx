@@ -112,12 +112,12 @@ export function CommandPalette() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="bg-genz-surface border-genz-border-subtle text-genz-muted hover:border-genz-border-lavender hover:text-genz-dark-text hidden h-9 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-xs transition-[border-color,color,background-color] duration-150 ease-out sm:inline-flex"
+        className="bg-genz-surface border-genz-border-subtle text-genz-muted hover:border-genz-border-lavender hover:text-genz-dark-text hidden h-8 cursor-pointer items-center gap-2 rounded-lg border px-3 text-xs transition-[border-color,color,background-color] duration-150 ease-out sm:inline-flex"
         aria-label="Search workspace"
       >
-        <Search className="size-3.5" />
-        <span className="pr-4">Search...</span>
-        <kbd className="bg-background rounded border px-1.5 py-0.5 font-mono text-[10px]">⌘K</kbd>
+        <Search className="size-3.5" strokeWidth={1.75} />
+        <span className="pr-3">Search</span>
+        <kbd className="text-muted-foreground/80 font-mono text-[10px]">⌘K</kbd>
       </button>
 
       <button

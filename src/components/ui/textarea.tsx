@@ -7,7 +7,7 @@ export function Textarea({ className, ...props }: React.ComponentProps<'textarea
     <textarea
       data-slot="textarea"
       className={cn(
-        'flex min-h-24 w-full rounded-xl border border-genz-border-subtle bg-genz-surface px-3.5 py-2.5 text-sm text-genz-dark-text transition-[border-color,box-shadow,background-color] duration-150 ease-out placeholder:text-genz-muted focus-visible:outline-none focus-visible:border-genz-accent focus-visible:ring-3 focus-visible:ring-genz-accent/15 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-genz-error',
+        'flex min-h-20 w-full rounded-lg border border-genz-border-subtle bg-genz-surface px-3 py-2 text-sm text-genz-dark-text transition-[border-color,box-shadow,background-color] duration-150 ease-out placeholder:text-genz-muted focus-visible:outline-none focus-visible:border-genz-accent/70 focus-visible:ring-2 focus-visible:ring-genz-accent/15 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-genz-error',
         className,
       )}
       {...props}

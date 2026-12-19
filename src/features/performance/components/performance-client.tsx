@@ -11,7 +11,6 @@ import {
   Loader2,
   Lock,
   Plus,
-  Sparkles,
   TrendingUp,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -185,7 +184,6 @@ export function PerformanceClient({
             size="sm"
             onClick={() => openCreateDialog(currentUserId, 'self_reflection')}
           >
-            <Sparkles className="size-3.5" />
             Write self-reflection
           </Button>
           {isManagement && eligibleMembers.length > 0 ? (

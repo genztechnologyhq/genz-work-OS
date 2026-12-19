@@ -29,12 +29,15 @@ export function QuickJournalButton({ projects, tasks, todayIso }: QuickJournalBu
 
   return (
     <>
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)} className="gap-1.5">
-        <NotebookPen className="size-3.5" />
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => setOpen(true)}
+        className="h-8 gap-1.5 px-3 text-xs"
+      >
+        <NotebookPen className="size-3.5" strokeWidth={1.75} />
         <span className="hidden sm:inline">Log work</span>
-        <kbd className="bg-muted text-muted-foreground hidden rounded border px-1 font-mono text-[10px] md:inline">
-          ⌘J
-        </kbd>
+        <kbd className="text-muted-foreground hidden font-mono text-[10px] md:inline">⌘J</kbd>
       </Button>
       {open ? (
         <JournalEntryDialog

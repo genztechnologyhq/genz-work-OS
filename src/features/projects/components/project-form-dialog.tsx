@@ -324,8 +324,8 @@ export function ProjectFormDialog({
                           onClick={() => toggleMember(m.userId)}
                           className={
                             active
-                              ? 'bg-genz-cta cursor-pointer rounded-full px-2.5 py-1 text-xs font-medium text-white'
-                              : 'bg-genz-surface border-genz-border-subtle text-genz-body-secondary hover:border-genz-border-lavender cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium'
+                              ? 'bg-foreground text-background cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium'
+                              : 'bg-card border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground cursor-pointer rounded-md border px-2.5 py-1 text-xs font-medium'
                           }
                         >
                           {m.fullName}

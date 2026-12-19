@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, Calendar, Mail, MapPin, Pencil, Sparkles } from 'lucide-react';
+import { ArrowLeft, Calendar, Mail, MapPin, Pencil } from 'lucide-react';
 
 import { PageHeader } from '@/components/shared/page-header';
 import { MemberStatusBadge, RoleBadge } from '@/components/shared/role-badge';
@@ -168,8 +168,7 @@ export default async function TeamMemberProfilePage({
 
                   {interests.length > 0 ? (
                     <div className="space-y-2">
-                      <h3 className="text-muted-foreground inline-flex items-center gap-1 text-xs font-medium tracking-wider uppercase">
-                        <Sparkles className="size-3" />
+                      <h3 className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
                         Learning interests
                       </h3>
                       <div className="flex flex-wrap gap-2">

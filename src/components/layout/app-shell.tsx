@@ -86,7 +86,7 @@ function NavGroup({
   return (
     <div className="space-y-0.5">
       {label && !collapsed ? (
-        <div className="text-muted-foreground px-2.5 pb-1 text-[11px] font-medium tracking-wider uppercase">
+        <div className="text-genz-muted px-2.5 pb-1.5 font-mono text-[10px] font-semibold tracking-[0.12em] uppercase">
           {label}
         </div>
       ) : null}
@@ -99,25 +99,32 @@ function NavGroup({
             href={item.href}
             onClick={onNavigate}
             className={cn(
-              'group flex items-center gap-2.5 rounded-full px-3 py-2 text-sm font-medium transition-[background-color,color,border-color] duration-150 ease-out border',
+              'group relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-[background-color,color] duration-150 ease-out',
               active
-                ? 'bg-brand-soft border-genz-border-lavender text-genz-dark-text'
-                : 'border-transparent text-sidebar-foreground/85 hover:bg-sidebar-accent/70 hover:text-genz-dark-text',
-              collapsed && 'justify-center px-2',
+                ? 'bg-brand-soft text-genz-dark-text'
+                : 'text-sidebar-foreground hover:bg-sidebar-accent/70 hover:text-genz-dark-text',
+              collapsed && 'justify-center px-0',
             )}
           >
+            {active && !collapsed ? (
+              <span
+                aria-hidden="true"
+                className="bg-genz-cta dark:bg-genz-accent absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full"
+              />
+            ) : null}
             <Icon
               className={cn(
                 'size-4 shrink-0',
                 active ? 'text-genz-accent' : 'text-genz-muted group-hover:text-genz-accent',
               )}
+              strokeWidth={1.75}
               aria-hidden="true"
             />
             {!collapsed ? (
               <>
                 <span className="min-w-0 flex-1 truncate">{item.label}</span>
                 {item.phaseBadge ? (
-                  <span className="text-muted-foreground bg-background/70 border rounded px-1 py-0.5 font-mono text-[10px] leading-none">
+                  <span className="text-genz-muted bg-genz-surface border-genz-border-subtle rounded border px-1 py-0.5 font-mono text-[10px] leading-none">
                     {item.phaseBadge}
                   </span>
                 ) : null}
@@ -164,8 +171,8 @@ export function AppShell({
     <div className="flex h-full flex-col">
       <div
         className={cn(
-          'border-genz-border-subtle flex h-[72px] shrink-0 items-center border-b px-3.5',
-          isCollapsed ? 'justify-center' : 'justify-between',
+          'border-genz-border-subtle flex h-16 shrink-0 items-center border-b px-3.5',
+          isCollapsed ? 'justify-center px-2' : 'justify-between',
         )}
       >
         <Link href="/overview" onClick={closeMobile} className="min-w-0">
@@ -183,7 +190,7 @@ export function AppShell({
         ) : null}
       </div>
 
-      <nav aria-label="Main navigation" className="flex-1 space-y-6 overflow-y-auto px-2.5 py-5">
+      <nav aria-label="Main navigation" className="flex-1 space-y-6 overflow-y-auto px-2.5 py-4">
         <NavGroup
           items={WORKSPACE_NAV_ITEMS}
           pathname={pathname}
@@ -236,8 +243,8 @@ export function AppShell({
         {/* Desktop persistent sidebar */}
         <aside
           className={cn(
-            'bg-sidebar border-r border-sidebar-border sticky top-0 hidden h-screen shrink-0 transition-[width] duration-150 lg:block',
-            collapsed ? 'w-16' : 'w-60',
+            'bg-sidebar border-sidebar-border sticky top-0 hidden h-screen shrink-0 border-r transition-[width] duration-150 lg:block',
+            collapsed ? 'w-[68px]' : 'w-60',
           )}
         >
           {sidebarContent(collapsed)}
@@ -260,7 +267,7 @@ export function AppShell({
 
         {/* Main column */}
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="bg-genz-soft-white/85 border-genz-border-subtle sticky top-0 z-30 flex h-[72px] shrink-0 items-center justify-between gap-4 border-b px-4 backdrop-blur-md sm:px-6">
+          <header className="bg-genz-soft-white/90 border-genz-border-subtle sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b px-4 backdrop-blur-md sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
               <Button
                 variant="ghost"
@@ -271,17 +278,12 @@ export function AppShell({
               >
                 <Menu className="size-4" />
               </Button>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="font-display text-genz-dark-text truncate text-sm font-bold tracking-[-0.02em]">
-                    {organizationName}
-                  </span>
-                  <span className="text-genz-accent hidden text-xs sm:inline" aria-hidden="true">
-                    ✦
-                  </span>
-                  <span className="text-genz-muted hidden truncate font-mono text-[11px] tracking-[0.06em] uppercase md:inline">
-                    {organizationTagline}
-                  </span>
+              <div className="min-w-0 leading-tight">
+                <div className="font-display text-genz-dark-text truncate text-sm font-bold tracking-[-0.02em]">
+                  {organizationName}
+                </div>
+                <div className="text-genz-muted hidden truncate text-[11px] sm:block">
+                  {organizationTagline}
                 </div>
               </div>
             </div>
@@ -293,18 +295,18 @@ export function AppShell({
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    className="hover:bg-accent flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors"
+                    className="hover:bg-accent flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-left transition-colors"
                   >
                     <UserAvatar name={user.fullName} src={user.avatarUrl} size="sm" />
                     <div className="hidden leading-tight sm:block">
-                      <div className="max-w-36 truncate text-xs font-medium text-foreground">
+                      <div className="text-genz-dark-text max-w-32 truncate text-xs font-medium">
                         {displayName}
                       </div>
-                      <div className="text-muted-foreground text-[11px]">
+                      <div className="text-genz-muted text-[10px]">
                         {user.jobTitle || ORG_ROLE_LABELS[user.role]}
                       </div>
                     </div>
-                    <ChevronDown className="text-muted-foreground hidden size-3.5 sm:block" />
+                    <ChevronDown className="text-genz-muted hidden size-3.5 sm:block" />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
@@ -352,7 +354,7 @@ export function AppShell({
             </div>
           </header>
 
-          <main className="mx-auto w-full max-w-[1336px] flex-1 px-5 py-6 sm:px-8 sm:py-8 lg:px-10">
+          <main className="mx-auto w-full max-w-[1240px] flex-1 px-4 py-6 sm:px-7 sm:py-7 lg:px-8">
             {children}
           </main>
         </div>

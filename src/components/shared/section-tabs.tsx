@@ -22,7 +22,7 @@ export function SectionTabs({ items, className }: SectionTabsProps) {
     <nav
       aria-label="Section navigation"
       className={cn(
-        'bg-genz-stone border-genz-border-subtle inline-flex h-10 w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-full border p-1',
+        'border-border flex w-full items-center gap-5 overflow-x-auto border-b',
         className,
       )}
     >
@@ -33,10 +33,10 @@ export function SectionTabs({ items, className }: SectionTabsProps) {
             key={item.href}
             href={item.href}
             className={cn(
-              'inline-flex h-8 shrink-0 items-center rounded-full px-4 text-xs font-medium whitespace-nowrap transition-[background-color,color] duration-150 ease-out',
+              '-mb-px inline-flex h-9 shrink-0 items-center border-b-2 px-0.5 text-[13px] whitespace-nowrap transition-[color,border-color] duration-150 ease-out',
               active
-                ? 'bg-genz-surface text-genz-dark-text'
-                : 'text-genz-muted hover:text-genz-dark-text',
+                ? 'border-genz-accent text-foreground font-medium'
+                : 'text-muted-foreground hover:text-foreground border-transparent font-normal',
             )}
           >
             {item.label}

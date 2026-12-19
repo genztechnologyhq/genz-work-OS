@@ -1,19 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import {
-  AlertCircle,
-  AlertOctagon,
-  ArrowRight,
-  CalendarClock,
-  FolderKanban,
-  Sparkles,
-} from 'lucide-react';
+import { ArrowRight, CalendarDays, FolderKanban } from 'lucide-react';
 
 import { PageHeader } from '@/components/shared/page-header';
 import { UserAvatar } from '@/components/shared/user-avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ActivityFeedClient } from '@/features/activity/components/activity-feed-client';
+import { listActivityFeed } from '@/features/activity/queries';
 import { HomeTaskList } from '@/features/dashboard/components/home-task-list';
 import { getManagementDashboardData, getMemberDashboardData } from '@/features/dashboard/queries';
 import { InlineQuickLog } from '@/features/journal/components/inline-quick-log';
@@ -35,7 +29,7 @@ export default async function HomePage() {
     ctx.profile.display_name?.trim() || ctx.profile.full_name.split(' ')[0] || 'Team';
   const todayIso = getTodayIsoDateInOrgZone(ctx.organization.timezone);
 
-  const [projects, taskOptions, journalStats, rhythm] = await Promise.all([
+  const [projects, taskOptions, journalStats, rhythm, activityPage] = await Promise.all([
     listProjectOptions(ctx.organization.id),
     listJournalTaskOptions(ctx.organization.id),
     getJournalOverviewStats(ctx.organization.id, ctx.userId, todayIso, isMgmt),
@@ -45,7 +39,14 @@ export default async function HomePage() {
       ctx.organization.timezone,
       ctx.organization.weekly_meeting_target,
     ),
+    listActivityFeed(ctx.organization.id, ctx.userId, { limit: 15 }),
   ]);
+
+  const currentUser = {
+    id: ctx.userId,
+    name: ctx.profile.display_name?.trim() || ctx.profile.full_name,
+    avatarUrl: ctx.avatarUrl,
+  };
 
   if (isMgmt) {
     const data = await getManagementDashboardData(
@@ -73,52 +74,65 @@ export default async function HomePage() {
           }
         />
 
-        {/* Quiet 1-row team pulse strip (no giant card wall) */}
-        <div className="bg-genz-stone/50 border-genz-border-subtle flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border px-5 py-3 text-xs">
-          <Link href="/projects" className="hover:text-genz-accent transition-[color]">
-            <span className="text-genz-dark-text font-semibold tabular-nums">
+        {/* Refined 1-row team summary bar */}
+        <div className="bg-genz-surface border-genz-border-subtle flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border px-5 py-3 text-xs shadow-[0_1px_2px_rgba(33,22,41,0.03)] dark:shadow-none">
+          <Link href="/projects" className="group transition-[color]">
+            <span className="text-genz-dark-text group-hover:text-genz-accent text-sm font-bold tabular-nums">
               {data.activeProjects}
             </span>{' '}
             <span className="text-genz-muted">active projects</span>
           </Link>
-          <Link href="/team" className="hover:text-genz-accent transition-[color]">
-            <span className="text-genz-dark-text font-semibold tabular-nums">
+          <span
+            className="bg-genz-border-subtle hidden h-4 w-px sm:inline-block"
+            aria-hidden="true"
+          />
+          <Link href="/team" className="group transition-[color]">
+            <span className="text-genz-dark-text group-hover:text-genz-accent text-sm font-bold tabular-nums">
               {data.totalTeamMembers}
             </span>{' '}
             <span className="text-genz-muted">team</span>
           </Link>
-          <Link href="/journal?scope=team" className="hover:text-genz-accent transition-[color]">
-            <span className="text-genz-dark-text font-semibold tabular-nums">
+          <span
+            className="bg-genz-border-subtle hidden h-4 w-px sm:inline-block"
+            aria-hidden="true"
+          />
+          <Link href="/journal?scope=team" className="group transition-[color]">
+            <span className="text-genz-dark-text group-hover:text-genz-accent text-sm font-bold tabular-nums">
               {journalStats.teamTodaySubmitted}
             </span>{' '}
             <span className="text-genz-muted">updates today</span>
           </Link>
-          <Link href="/sessions" className="hover:text-genz-accent transition-[color]">
-            <span className="text-genz-dark-text font-semibold tabular-nums">
+          <span
+            className="bg-genz-border-subtle hidden h-4 w-px sm:inline-block"
+            aria-hidden="true"
+          />
+          <Link href="/sessions" className="group transition-[color]">
+            <span className="text-genz-dark-text group-hover:text-genz-accent text-sm font-bold tabular-nums">
               {rhythm.weeklyMeetingsCount}/{rhythm.weeklyMeetingTarget}
             </span>{' '}
             <span className="text-genz-muted">meetings</span>
           </Link>
-          {attentionCount > 0 ? (
-            <span className="text-genz-error inline-flex items-center gap-1.5 font-medium tabular-nums">
-              <AlertCircle className="size-3.5" />
-              {data.blockedTasks} blocked · {data.overdueTasks} overdue
-            </span>
-          ) : (
-            <span className="text-genz-muted">All clear — nothing blocked or overdue</span>
-          )}
+          <span className="ml-auto text-xs tabular-nums">
+            {attentionCount > 0 ? (
+              <span className="text-genz-error font-semibold">
+                {data.blockedTasks} blocked · {data.overdueTasks} overdue
+              </span>
+            ) : (
+              <span className="text-genz-muted">All clear</span>
+            )}
+          </span>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="grid gap-6 lg:grid-cols-12">
           {/* Primary column: Quick Update -> My Work -> Activity */}
-          <div className="space-y-6 lg:col-span-2">
+          <div className="space-y-6 lg:col-span-8">
             <InlineQuickLog projects={projects} tasks={taskOptions} todayIso={todayIso} />
 
             {data.myActiveTasks.length > 0 ? (
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between">
                   <CardTitle>My current work</CardTitle>
-                  <Link href="/my-tasks" className="genz-link-wipe text-[10px]">
+                  <Link href="/my-tasks" className="genz-link-wipe text-[11px]">
                     All work
                     <ArrowRight className="size-3" />
                   </Link>
@@ -136,36 +150,35 @@ export default async function HomePage() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle>Team activity</CardTitle>
-                <Link href="/activity" className="genz-link-wipe text-[10px]">
+                <Link href="/activity" className="genz-link-wipe text-[11px]">
                   Full feed
                   <ArrowRight className="size-3" />
                 </Link>
               </CardHeader>
               <CardContent>
                 <ActivityFeedClient
-                  initialPage={{ items: data.recentActivities, nextCursor: null }}
+                  initialPage={activityPage}
                   projects={[]}
                   teamMembers={[]}
                   orgId={ctx.organization.id}
                   orgTimezone={ctx.organization.timezone}
+                  currentUser={currentUser}
                   compact
+                  scrollable
                   showFilters={false}
                 />
               </CardContent>
             </Card>
           </div>
 
-          {/* Right column: Attention -> Projects -> Upcoming */}
-          <div className="space-y-6">
+          {/* Balanced right column */}
+          <aside className="space-y-6 lg:col-span-4">
             {attentionCount > 0 ? (
-              <Card>
+              <Card className="border-genz-error/25">
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-sm">
-                    <AlertOctagon className="text-genz-error size-4" />
-                    Needs attention
-                  </CardTitle>
+                  <CardTitle className="text-genz-error text-sm">Needs attention</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-3">
+                <CardContent>
                   <HomeTaskList
                     tasks={[...data.blockedList, ...data.overdueList].slice(0, 5)}
                     todayIso={data.todayIso}
@@ -179,7 +192,10 @@ export default async function HomePage() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle className="text-sm">Projects</CardTitle>
-                <Link href="/projects" className="text-genz-accent text-xs hover:underline">
+                <Link
+                  href="/projects"
+                  className="text-genz-accent text-xs font-medium hover:underline"
+                >
                   View all
                 </Link>
               </CardHeader>
@@ -204,7 +220,7 @@ export default async function HomePage() {
                         </div>
                         <div className="bg-genz-stone h-1.5 overflow-hidden rounded-full">
                           <div
-                            className="bg-genz-cta h-full rounded-full transition-[width] duration-300 ease-out"
+                            className="bg-genz-cta dark:bg-genz-accent h-full rounded-full transition-[width] duration-300 ease-out"
                             style={{ width: `${pct}%` }}
                           />
                         </div>
@@ -218,19 +234,18 @@ export default async function HomePage() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle className="text-sm">Upcoming</CardTitle>
-                <CalendarClock className="text-genz-muted size-4" />
+                <CalendarDays className="text-genz-muted size-4" strokeWidth={1.75} />
               </CardHeader>
               <CardContent className="space-y-4">
                 {rhythm.nextFridaySession ? (
                   <Link
                     href={`/sessions/${rhythm.nextFridaySession.id}`}
-                    className="bg-genz-stone/50 hover:border-genz-border-lavender block rounded-xl border border-transparent p-3 transition-[border-color]"
+                    className="bg-genz-stone/70 border-genz-border-subtle hover:border-genz-border-lavender block rounded-xl border p-3 transition-[border-color]"
                   >
-                    <div className="text-genz-accent flex items-center gap-1 font-mono text-[10px] font-semibold uppercase">
-                      <Sparkles className="size-3" />
+                    <div className="text-genz-accent font-mono text-[10px] font-semibold tracking-[0.08em] uppercase">
                       Friday sharing
                     </div>
-                    <div className="mt-1 truncate text-xs font-medium">
+                    <div className="text-genz-dark-text mt-1 truncate text-xs font-semibold">
                       {rhythm.nextFridaySession.title}
                     </div>
                     <div className="text-genz-muted mt-0.5 text-[11px] tabular-nums">
@@ -243,7 +258,7 @@ export default async function HomePage() {
                 ) : (
                   <Link
                     href="/sessions"
-                    className="text-genz-muted hover:text-genz-accent block text-xs"
+                    className="text-genz-accent block text-xs font-medium hover:underline"
                   >
                     Schedule Friday knowledge sharing →
                   </Link>
@@ -261,20 +276,25 @@ export default async function HomePage() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle className="text-sm">Team</CardTitle>
-                <Link href="/performance" className="text-genz-accent text-xs hover:underline">
+                <Link
+                  href="/performance"
+                  className="text-genz-accent text-xs font-medium hover:underline"
+                >
                   Reviews
                 </Link>
               </CardHeader>
-              <CardContent className="space-y-2.5">
+              <CardContent className="space-y-1.5">
                 {data.teamWorkload.map((member) => (
                   <Link
                     key={member.userId}
                     href={`/team/${member.userId}`}
-                    className="hover:bg-accent flex items-center justify-between gap-2 rounded-xl p-1.5 transition-[background-color]"
+                    className="hover:bg-genz-stone/70 -mx-1.5 flex items-center justify-between gap-2 rounded-lg px-1.5 py-1.5 transition-[background-color]"
                   >
-                    <div className="flex min-w-0 items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
                       <UserAvatar name={member.fullName} src={member.avatarUrl} size="sm" />
-                      <span className="truncate text-xs font-medium">{member.fullName}</span>
+                      <span className="text-genz-dark-text truncate text-xs font-medium">
+                        {member.fullName}
+                      </span>
                     </div>
                     <span className="text-genz-muted shrink-0 text-[11px] tabular-nums">
                       {member.activeTasks} active
@@ -283,7 +303,7 @@ export default async function HomePage() {
                 ))}
               </CardContent>
             </Card>
-          </div>
+          </aside>
         </div>
       </div>
     );
@@ -309,16 +329,14 @@ export default async function HomePage() {
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
-          {/* Flagship always-open inline quick work logger */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        <div className="space-y-6 lg:col-span-8">
           <InlineQuickLog projects={projects} tasks={taskOptions} todayIso={todayIso} />
 
-          {/* My Current Work with 1-click inline status switching */}
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>My current work</CardTitle>
-              <Link href="/my-tasks" className="genz-link-wipe text-[10px]">
+              <Link href="/my-tasks" className="genz-link-wipe text-[11px]">
                 All my work
                 <ArrowRight className="size-3" />
               </Link>
@@ -336,47 +354,46 @@ export default async function HomePage() {
             </CardContent>
           </Card>
 
-          {/* Team Activity Preview */}
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Team activity</CardTitle>
-              <Link href="/activity" className="genz-link-wipe text-[10px]">
+              <Link href="/activity" className="genz-link-wipe text-[11px]">
                 Full feed
                 <ArrowRight className="size-3" />
               </Link>
             </CardHeader>
             <CardContent>
               <ActivityFeedClient
-                initialPage={{ items: data.recentActivities, nextCursor: null }}
+                initialPage={activityPage}
                 projects={[]}
                 teamMembers={[]}
                 orgId={ctx.organization.id}
                 orgTimezone={ctx.organization.timezone}
+                currentUser={currentUser}
                 compact
+                scrollable
                 showFilters={false}
               />
             </CardContent>
           </Card>
         </div>
 
-        {/* Calm right column: Upcoming -> Active Projects -> Recently Done */}
-        <div className="space-y-6">
+        <aside className="space-y-6 lg:col-span-4">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-sm">Upcoming</CardTitle>
-              <CalendarClock className="text-genz-muted size-4" />
+              <CalendarDays className="text-genz-muted size-4" strokeWidth={1.75} />
             </CardHeader>
             <CardContent className="space-y-4">
               {rhythm.nextFridaySession ? (
                 <Link
                   href={`/sessions/${rhythm.nextFridaySession.id}`}
-                  className="bg-genz-stone/50 hover:border-genz-border-lavender block rounded-xl border border-transparent p-3 transition-[border-color]"
+                  className="bg-genz-stone/70 border-genz-border-subtle hover:border-genz-border-lavender block rounded-xl border p-3 transition-[border-color]"
                 >
-                  <div className="text-genz-accent flex items-center gap-1 font-mono text-[10px] font-semibold uppercase">
-                    <Sparkles className="size-3" />
+                  <div className="text-genz-accent font-mono text-[10px] font-semibold tracking-[0.08em] uppercase">
                     Friday sharing
                   </div>
-                  <div className="mt-1 truncate text-xs font-medium">
+                  <div className="text-genz-dark-text mt-1 truncate text-xs font-semibold">
                     {rhythm.nextFridaySession.title}
                   </div>
                   <div className="text-genz-muted mt-0.5 text-[11px] tabular-nums">
@@ -389,7 +406,7 @@ export default async function HomePage() {
               ) : (
                 <Link
                   href="/sessions?tab=suggestions"
-                  className="text-genz-muted hover:text-genz-accent block text-xs"
+                  className="text-genz-accent block text-xs font-medium hover:underline"
                 >
                   Suggest a Friday session topic →
                 </Link>
@@ -407,7 +424,10 @@ export default async function HomePage() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-sm">My projects</CardTitle>
-              <Link href="/projects" className="text-genz-accent text-xs hover:underline">
+              <Link
+                href="/projects"
+                className="text-genz-accent text-xs font-medium hover:underline"
+              >
                 All
               </Link>
             </CardHeader>
@@ -421,14 +441,14 @@ export default async function HomePage() {
                   return (
                     <Link key={p.id} href={`/projects/${p.id}`} className="group block space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="group-hover:text-genz-accent font-medium transition-[color]">
+                        <span className="text-genz-dark-text group-hover:text-genz-accent font-medium transition-[color]">
                           {p.name}
                         </span>
                         <span className="text-genz-muted tabular-nums">{pct}%</span>
                       </div>
                       <div className="bg-genz-stone h-1.5 overflow-hidden rounded-full">
                         <div
-                          className="bg-genz-cta h-full rounded-full transition-[width] duration-300 ease-out"
+                          className="bg-genz-cta dark:bg-genz-accent h-full rounded-full transition-[width] duration-300 ease-out"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -454,7 +474,7 @@ export default async function HomePage() {
               </CardContent>
             </Card>
           ) : null}
-        </div>
+        </aside>
       </div>
     </div>
   );

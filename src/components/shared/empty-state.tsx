@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 interface EmptyStateProps {
-  icon: LucideIcon;
+  /** Optional Lucide icon; rendered subtly only when provided for clear visual context. */
+  icon?: LucideIcon;
   title: string;
   description: string;
   action?: ReactNode;
@@ -15,20 +16,22 @@ export function EmptyState({ icon: Icon, title, description, action, className }
   return (
     <div
       className={cn(
-        'bg-genz-surface border-genz-border-lavender/70 flex flex-col items-center justify-center rounded-[20px] border border-dashed px-6 py-14 text-center',
+        'bg-genz-surface border-genz-border-subtle flex flex-col items-center justify-center rounded-2xl border px-6 py-12 text-center',
         className,
       )}
     >
-      <div className="bg-brand-soft border-genz-border-lavender text-genz-accent mb-4 flex size-11 items-center justify-center rounded-xl border">
-        <Icon className="size-5" aria-hidden="true" />
-      </div>
+      {Icon ? (
+        <div className="bg-brand-soft text-genz-accent mb-3 flex size-10 items-center justify-center rounded-xl">
+          <Icon className="size-4" strokeWidth={1.75} aria-hidden="true" />
+        </div>
+      ) : null}
       <h3 className="font-display text-genz-dark-text text-sm font-bold tracking-[-0.02em]">
         {title}
       </h3>
-      <p className="text-genz-body-secondary mt-1.5 max-w-md text-sm leading-relaxed">
+      <p className="text-genz-body-secondary mt-1 max-w-md text-[13px] leading-relaxed">
         {description}
       </p>
-      {action ? <div className="mt-5">{action}</div> : null}
+      {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );
 }
