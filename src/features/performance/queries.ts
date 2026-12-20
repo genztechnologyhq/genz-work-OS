@@ -1,5 +1,5 @@
 import { addDays, format, startOfWeek, subDays, subWeeks } from 'date-fns';
-import { fromZonedTime } from 'date-fns-tz';
+import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 
 import { createAvatarUrlMap } from '@/lib/auth/avatars';
 import type {
@@ -489,6 +489,380 @@ export async function getReviewPeriodEvidence(
       dimensionKey: g.dimension_key,
       targetDate: g.target_date,
     })),
+  };
+}
+
+export type PulseTimeframe = 'today' | 'week' | 'month' | 'overall';
+
+export type PulseSummaryStats = {
+  tasksCompleted: number;
+  journalsSubmitted: number;
+  knowledgeShared: number;
+  learningShared: number;
+  sessionsCompleted: number;
+  activeTasks: number;
+  blockedTasks: number;
+  overdueTasks: number;
+};
+
+export type PulseSeriesPoint = {
+  label: string;
+  sublabel?: string;
+  tasksCompleted: number;
+  journalsSubmitted: number;
+};
+
+export type PulseStatusSegment = {
+  key: 'completed' | 'in_review' | 'in_progress' | 'todo' | 'blocked' | 'backlog';
+  label: string;
+  count: number;
+};
+
+export type PulseMemberRow = {
+  userId: string;
+  fullName: string;
+  avatarUrl: string | null;
+  role: OrgRole;
+  jobTitle: string | null;
+  department: string | null;
+  tasksCompleted: number;
+  journalsSubmitted: number;
+  sharedDocsAndLearning: number;
+  activeTasks: number;
+  blockedTasks: number;
+  latestReviewDate: string | null;
+  canStartReview: boolean;
+};
+
+export type TeamPerformancePulse = {
+  generatedAtIso: string;
+  todayIso: string;
+  statsByPeriod: Record<PulseTimeframe, PulseSummaryStats>;
+  seriesByPeriod: Record<PulseTimeframe, PulseSeriesPoint[]>;
+  statusBreakdown: PulseStatusSegment[];
+  membersByPeriod: Record<PulseTimeframe, PulseMemberRow[]>;
+  totalReviewsShared: number;
+  coveredMembers30d: number;
+};
+
+export async function getTeamPerformancePulse(
+  orgId: string,
+  callerUserId: string,
+  callerRole: OrgRole,
+  timezone: string,
+): Promise<TeamPerformancePulse> {
+  const supabase = await createServerSupabaseClient();
+  const todayIso = getTodayIsoDateInOrgZone(timezone);
+  const todayAnchor = new Date(`${todayIso}T12:00:00Z`);
+
+  const weekStartIso = format(subDays(todayAnchor, 6), 'yyyy-MM-dd');
+  const monthStartIso = format(subDays(todayAnchor, 29), 'yyyy-MM-dd');
+  const currentMonday = startOfWeek(todayAnchor, { weekStartsOn: 1 });
+  const twelveWeeksStart = subWeeks(currentMonday, 11);
+
+  const todayStartUtc = fromZonedTime(`${todayIso}T00:00:00`, timezone).toISOString();
+  const weekStartUtc = fromZonedTime(`${weekStartIso}T00:00:00`, timezone).toISOString();
+  const monthStartUtc = fromZonedTime(`${monthStartIso}T00:00:00`, timezone).toISOString();
+
+  const [
+    { data: members },
+    { data: profiles },
+    { data: tasks },
+    { data: journals },
+    { data: articles },
+    { data: learnings },
+    { data: sessions },
+    { data: reviews },
+  ] = await Promise.all([
+    supabase
+      .from('organization_members')
+      .select('user_id, role, status, job_title, department')
+      .eq('org_id', orgId)
+      .eq('status', 'active'),
+    supabase.from('profiles').select('id, full_name, avatar_path'),
+    supabase
+      .from('tasks')
+      .select('id, owner_id, status, due_date, completed_at')
+      .eq('org_id', orgId),
+    supabase
+      .from('work_journals')
+      .select('id, user_id, entry_date, status')
+      .eq('org_id', orgId)
+      .eq('status', 'submitted'),
+    supabase
+      .from('knowledge_articles')
+      .select('id, author_id, status, published_at')
+      .eq('org_id', orgId)
+      .eq('status', 'published'),
+    supabase
+      .from('learning_records')
+      .select('id, user_id, learned_on, is_shared')
+      .eq('org_id', orgId)
+      .eq('is_shared', true),
+    supabase
+      .from('team_sessions')
+      .select('id, status, scheduled_at')
+      .eq('org_id', orgId)
+      .eq('status', 'completed'),
+    supabase
+      .from('performance_reviews')
+      .select('member_id, status, review_period_type, period_end')
+      .eq('org_id', orgId),
+  ]);
+
+  const avatarMap = await createAvatarUrlMap(
+    supabase,
+    (profiles ?? []).map((p) => p.avatar_path),
+  );
+  const profileMap = new Map(
+    (profiles ?? []).map((p) => [
+      p.id,
+      {
+        fullName: p.full_name,
+        avatarUrl: p.avatar_path ? (avatarMap.get(p.avatar_path) ?? null) : null,
+      },
+    ]),
+  );
+
+  const allTasks = tasks ?? [];
+  const allJournals = journals ?? [];
+  const allArticles = articles ?? [];
+  const allLearnings = learnings ?? [];
+  const allSessions = sessions ?? [];
+  const allReviews = reviews ?? [];
+
+  const activeTasksCount = allTasks.filter((t) => t.status !== 'completed').length;
+  const blockedTasksCount = allTasks.filter((t) => t.status === 'blocked').length;
+  const overdueTasksCount = allTasks.filter(
+    (t) => t.status !== 'completed' && t.due_date && t.due_date < todayIso,
+  ).length;
+
+  const isInUtcWindow = (isoTs: string | null | undefined, tf: PulseTimeframe): boolean => {
+    if (!isoTs) return false;
+    if (tf === 'overall') return true;
+    if (tf === 'today') return isoTs >= todayStartUtc;
+    if (tf === 'week') return isoTs >= weekStartUtc;
+    return isoTs >= monthStartUtc;
+  };
+
+  const isInDateWindow = (dateStr: string | null | undefined, tf: PulseTimeframe): boolean => {
+    if (!dateStr) return false;
+    if (tf === 'overall') return true;
+    if (tf === 'today') return dateStr >= todayIso;
+    if (tf === 'week') return dateStr >= weekStartIso;
+    return dateStr >= monthStartIso;
+  };
+
+  const timeframes: PulseTimeframe[] = ['today', 'week', 'month', 'overall'];
+
+  const statsByPeriod = {} as Record<PulseTimeframe, PulseSummaryStats>;
+  for (const tf of timeframes) {
+    statsByPeriod[tf] = {
+      tasksCompleted: allTasks.filter(
+        (t) => t.status === 'completed' && isInUtcWindow(t.completed_at, tf),
+      ).length,
+      journalsSubmitted: allJournals.filter((j) => isInDateWindow(j.entry_date, tf)).length,
+      knowledgeShared: allArticles.filter((a) => isInUtcWindow(a.published_at, tf)).length,
+      learningShared: allLearnings.filter((l) => isInDateWindow(l.learned_on, tf)).length,
+      sessionsCompleted: allSessions.filter((s) => isInUtcWindow(s.scheduled_at, tf)).length,
+      activeTasks: activeTasksCount,
+      blockedTasks: blockedTasksCount,
+      overdueTasks: overdueTasksCount,
+    };
+  }
+
+  // Build crisp, readable time-series points per timeframe
+  const toOrgDate = (isoTs: string): string => {
+    try {
+      return formatInTimeZone(new Date(isoTs), timezone, 'yyyy-MM-dd');
+    } catch {
+      return isoTs.slice(0, 10);
+    }
+  };
+
+  const completedDates = allTasks
+    .filter((t) => t.status === 'completed' && t.completed_at)
+    .map((t) => toOrgDate(t.completed_at as string));
+
+  // Today: single clean comparison across output types
+  const todaySeries: PulseSeriesPoint[] = [
+    {
+      label: 'Today',
+      sublabel: format(todayAnchor, 'EEE, MMM d'),
+      tasksCompleted: statsByPeriod.today.tasksCompleted,
+      journalsSubmitted: statsByPeriod.today.journalsSubmitted,
+    },
+    {
+      label: 'Yesterday',
+      sublabel: format(subDays(todayAnchor, 1), 'EEE, MMM d'),
+      tasksCompleted: completedDates.filter(
+        (d) => d === format(subDays(todayAnchor, 1), 'yyyy-MM-dd'),
+      ).length,
+      journalsSubmitted: allJournals.filter(
+        (j) => j.entry_date === format(subDays(todayAnchor, 1), 'yyyy-MM-dd'),
+      ).length,
+    },
+    {
+      label: '7d avg',
+      sublabel: 'Daily average',
+      tasksCompleted: Number((statsByPeriod.week.tasksCompleted / 7).toFixed(1)),
+      journalsSubmitted: Number((statsByPeriod.week.journalsSubmitted / 7).toFixed(1)),
+    },
+  ];
+
+  // Week: 7 individual days
+  const weekSeries: PulseSeriesPoint[] = Array.from({ length: 7 }, (_, i) => {
+    const d = subDays(todayAnchor, 6 - i);
+    const dIso = format(d, 'yyyy-MM-dd');
+    return {
+      label: format(d, 'EEE'),
+      sublabel: format(d, 'MMM d'),
+      tasksCompleted: completedDates.filter((x) => x === dIso).length,
+      journalsSubmitted: allJournals.filter((j) => j.entry_date === dIso).length,
+    };
+  });
+
+  // Month: 10 buckets of 3 days each (30 days total)
+  const monthSeries: PulseSeriesPoint[] = Array.from({ length: 10 }, (_, i) => {
+    const start = subDays(todayAnchor, 29 - i * 3);
+    const end = subDays(todayAnchor, 27 - i * 3);
+    const startIso = format(start, 'yyyy-MM-dd');
+    const endIso = format(end, 'yyyy-MM-dd');
+    return {
+      label: format(start, 'MMM d'),
+      sublabel: `${format(start, 'MMM d')} – ${format(end, 'MMM d')}`,
+      tasksCompleted: completedDates.filter((x) => x >= startIso && x <= endIso).length,
+      journalsSubmitted: allJournals.filter(
+        (j) => j.entry_date >= startIso && j.entry_date <= endIso,
+      ).length,
+    };
+  });
+
+  // Overall: 12 weekly buckets
+  const overallSeries: PulseSeriesPoint[] = Array.from({ length: 12 }, (_, i) => {
+    const start = addDays(twelveWeeksStart, i * 7);
+    const end = addDays(start, 6);
+    const startIso = format(start, 'yyyy-MM-dd');
+    const endIso = format(end, 'yyyy-MM-dd');
+    return {
+      label: format(start, 'MMM d'),
+      sublabel: `${format(start, 'MMM d')} – ${format(end, 'MMM d')}`,
+      tasksCompleted: completedDates.filter((x) => x >= startIso && x <= endIso).length,
+      journalsSubmitted: allJournals.filter(
+        (j) => j.entry_date >= startIso && j.entry_date <= endIso,
+      ).length,
+    };
+  });
+
+  // Task pipeline distribution
+  const statusBreakdown: PulseStatusSegment[] = [
+    {
+      key: 'completed',
+      label: 'Completed',
+      count: allTasks.filter((t) => t.status === 'completed').length,
+    },
+    {
+      key: 'in_review',
+      label: 'In Review',
+      count: allTasks.filter((t) => t.status === 'in_review').length,
+    },
+    {
+      key: 'in_progress',
+      label: 'In Progress',
+      count: allTasks.filter((t) => t.status === 'in_progress').length,
+    },
+    {
+      key: 'todo',
+      label: 'To Do',
+      count: allTasks.filter((t) => t.status === 'todo').length,
+    },
+    {
+      key: 'blocked',
+      label: 'Blocked',
+      count: blockedTasksCount,
+    },
+    {
+      key: 'backlog',
+      label: 'Backlog',
+      count: allTasks.filter((t) => t.status === 'backlog').length,
+    },
+  ];
+
+  // Strictly alphabetical member contributions — NEVER ranked or scored
+  const sortedMembers = [...(members ?? [])].sort((a, b) => {
+    const nameA = profileMap.get(a.user_id)?.fullName ?? '';
+    const nameB = profileMap.get(b.user_id)?.fullName ?? '';
+    return nameA.localeCompare(nameB);
+  });
+
+  const sharedReviews = allReviews.filter(
+    (r) =>
+      r.review_period_type !== 'self_reflection' &&
+      (r.status === 'shared' || r.status === 'acknowledged'),
+  );
+  const coveredSet = new Set(
+    sharedReviews.filter((r) => r.period_end >= monthStartIso).map((r) => r.member_id),
+  );
+
+  const membersByPeriod = {} as Record<PulseTimeframe, PulseMemberRow[]>;
+  for (const tf of timeframes) {
+    membersByPeriod[tf] = sortedMembers.map((m) => {
+      const profile = profileMap.get(m.user_id);
+      const memberReviews = sharedReviews
+        .filter((r) => r.member_id === m.user_id)
+        .sort((a, b) => b.period_end.localeCompare(a.period_end));
+      const canStartReview =
+        m.user_id !== callerUserId &&
+        (callerRole === 'founder_admin' ||
+          (callerRole === 'product_manager' &&
+            m.role !== 'founder_admin' &&
+            m.role !== 'product_manager'));
+
+      return {
+        userId: m.user_id,
+        fullName: profile?.fullName ?? 'Team Member',
+        avatarUrl: profile?.avatarUrl ?? null,
+        role: m.role,
+        jobTitle: m.job_title,
+        department: m.department,
+        tasksCompleted: allTasks.filter(
+          (t) =>
+            t.owner_id === m.user_id &&
+            t.status === 'completed' &&
+            isInUtcWindow(t.completed_at, tf),
+        ).length,
+        journalsSubmitted: allJournals.filter(
+          (j) => j.user_id === m.user_id && isInDateWindow(j.entry_date, tf),
+        ).length,
+        sharedDocsAndLearning:
+          allArticles.filter((a) => a.author_id === m.user_id && isInUtcWindow(a.published_at, tf))
+            .length +
+          allLearnings.filter((l) => l.user_id === m.user_id && isInDateWindow(l.learned_on, tf))
+            .length,
+        activeTasks: allTasks.filter((t) => t.owner_id === m.user_id && t.status !== 'completed')
+          .length,
+        blockedTasks: allTasks.filter((t) => t.owner_id === m.user_id && t.status === 'blocked')
+          .length,
+        latestReviewDate: memberReviews[0]?.period_end ?? null,
+        canStartReview,
+      };
+    });
+  }
+
+  return {
+    generatedAtIso: new Date().toISOString(),
+    todayIso,
+    statsByPeriod,
+    seriesByPeriod: {
+      today: todaySeries,
+      week: weekSeries,
+      month: monthSeries,
+      overall: overallSeries,
+    },
+    statusBreakdown,
+    membersByPeriod,
+    totalReviewsShared: sharedReviews.length,
+    coveredMembers30d: coveredSet.size,
   };
 }
 

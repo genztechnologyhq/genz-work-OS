@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 import { PageHeader } from '@/components/shared/page-header';
 import { PerformanceClient } from '@/features/performance/components/performance-client';
-import { listPerformanceIndex } from '@/features/performance/queries';
+import { getTeamPerformancePulse, listPerformanceIndex } from '@/features/performance/queries';
 import { canAccessManagementOverview } from '@/lib/auth/permissions';
 import { requireActiveMember } from '@/lib/auth/session';
 import { getTodayIsoDateInOrgZone } from '@/lib/dates';
@@ -16,21 +16,28 @@ export default async function PerformancePage() {
   const isManagement = canAccessManagementOverview(ctx.membership);
   const todayIso = getTodayIsoDateInOrgZone(ctx.organization.timezone);
 
-  const { reviews, coverage } = await listPerformanceIndex(
-    ctx.organization.id,
-    ctx.userId,
-    ctx.membership.role,
-  );
+  const [{ reviews, coverage }, pulse] = await Promise.all([
+    listPerformanceIndex(ctx.organization.id, ctx.userId, ctx.membership.role),
+    isManagement
+      ? getTeamPerformancePulse(
+          ctx.organization.id,
+          ctx.userId,
+          ctx.membership.role,
+          ctx.organization.timezone,
+        )
+      : Promise.resolve(null),
+  ]);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Performance & Growth"
-        description="Private, evidence-based weekly and monthly reviews across eight transparent dimensions."
+        description="Track real team output across Today, Week, Month, and Overall — paired with private, evidence-based reviews."
       />
       <PerformanceClient
         reviews={reviews}
         coverage={coverage}
+        pulse={pulse}
         isManagement={isManagement}
         currentUserId={ctx.userId}
         todayIso={todayIso}

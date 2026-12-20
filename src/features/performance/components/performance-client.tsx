@@ -40,7 +40,14 @@ import {
 } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { createReviewAction } from '@/features/performance/actions';
-import type { ReviewListItem, TeamCoverageRow } from '@/features/performance/queries';
+import { TeamPulsePanel } from '@/features/performance/components/team-pulse-panel';
+import type {
+  PulseMemberRow,
+  PulseTimeframe,
+  ReviewListItem,
+  TeamCoverageRow,
+  TeamPerformancePulse,
+} from '@/features/performance/queries';
 import {
   REVIEW_PERIOD_TYPE_LABELS,
   REVIEW_STATUS_LABELS,
@@ -51,6 +58,7 @@ import { formatDateOnly } from '@/lib/dates';
 interface PerformanceClientProps {
   reviews: ReviewListItem[];
   coverage: TeamCoverageRow[];
+  pulse: TeamPerformancePulse | null;
   isManagement: boolean;
   currentUserId: string;
   todayIso: string;
@@ -65,6 +73,7 @@ function statusBadgeVariant(status: ReviewListItem['status']): 'default' | 'seco
 export function PerformanceClient({
   reviews,
   coverage,
+  pulse,
   isManagement,
   currentUserId,
   todayIso,
@@ -174,8 +183,8 @@ export function PerformanceClient({
         <div className="text-muted-foreground flex items-center gap-2">
           <Lock className="size-3.5 shrink-0" />
           <span>
-            Private and evidence-based: reviews are visible only to the reviewer, admin, and
-            subject (after sharing). No rankings, numeric averages, or automated scoring.
+            Private and evidence-based: reviews are visible only to the reviewer, admin, and subject
+            (after sharing). No rankings, numeric averages, or automated scoring.
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -201,12 +210,31 @@ export function PerformanceClient({
       </div>
 
       {isManagement ? (
-        <Tabs defaultValue="coverage" className="space-y-4">
+        <Tabs defaultValue={pulse ? 'pulse' : 'coverage'} className="space-y-5">
           <TabsList>
-            <TabsTrigger value="coverage">Team Coverage ({coverage.length})</TabsTrigger>
+            {pulse ? <TabsTrigger value="pulse">Overview &amp; Graphs</TabsTrigger> : null}
+            <TabsTrigger value="coverage">Review Coverage ({coverage.length})</TabsTrigger>
             <TabsTrigger value="team-reviews">Team Reviews ({teamReviews.length})</TabsTrigger>
             <TabsTrigger value="my-growth">My Growth ({myGrowthReviews.length})</TabsTrigger>
           </TabsList>
+
+          {pulse ? (
+            <TabsContent value="pulse">
+              <TeamPulsePanel
+                pulse={pulse}
+                onStartReview={(member: PulseMemberRow, tf: PulseTimeframe) =>
+                  openCreateDialog(
+                    member.userId,
+                    member.role === 'intern'
+                      ? 'internship_checkpoint'
+                      : tf === 'week' || tf === 'today'
+                        ? 'weekly'
+                        : 'monthly',
+                  )
+                }
+              />
+            </TabsContent>
+          ) : null}
 
           <TabsContent value="coverage" className="space-y-3">
             <Card>
