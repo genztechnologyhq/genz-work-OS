@@ -68,6 +68,7 @@
 
 /* Light Mode — Daylight Lilac Paper */
 :root {
+  color-scheme: light;
   --radius: 1rem;
 
   --genz-soft-white: #f7f5fa;
@@ -115,6 +116,7 @@
 
 /* Dark Mode (DEFAULT) — Nocturnal Aubergine Velvet */
 .dark {
+  color-scheme: dark;
   --genz-soft-white: #120a19;
   --genz-surface: #1a0f24;
   --genz-stone: #21122e;

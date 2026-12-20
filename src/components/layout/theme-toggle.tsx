@@ -34,6 +34,10 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
     const applyTheme = () => {
       document.documentElement.classList.toggle('dark', nextIsDark);
       document.cookie = `genz-theme=${nextIsDark ? 'dark' : 'light'}; path=/; max-age=31536000; samesite=lax`;
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) {
+        metaTheme.setAttribute('content', nextIsDark ? '#120A19' : '#F7F5FA');
+      }
       setIsDark(nextIsDark);
     };
 

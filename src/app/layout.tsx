@@ -61,10 +61,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: '(prefers-color-scheme: dark)', color: '#120A19' },
-    { media: '(prefers-color-scheme: light)', color: '#F7F5FA' },
-  ],
+  themeColor: '#120A19',
 };
 
 export default async function RootLayout({
@@ -86,7 +83,12 @@ export default async function RootLayout({
       <body className="bg-genz-soft-white text-genz-dark-text min-h-screen">
         <PwaProvider>
           {children}
-          <Toaster position="bottom-right" richColors closeButton />
+          <Toaster
+            theme={isDark ? 'dark' : 'light'}
+            position="bottom-right"
+            richColors
+            closeButton
+          />
         </PwaProvider>
       </body>
     </html>
