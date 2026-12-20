@@ -55,10 +55,7 @@ export async function signInAction(
 
   if (!membership) {
     await supabase.auth.signOut();
-    return fail(
-      'FORBIDDEN',
-      'Your account is not active in GenZ Work OS. Contact an Admin.',
-    );
+    return fail('FORBIDDEN', 'Your account is not active in GenZ Work OS. Contact an Admin.');
   }
 
   return ok({ redirectTo: safeInternalRedirect(parsed.data.next, '/overview') });
@@ -90,9 +87,15 @@ export async function requestPasswordResetAction(
 
   const supabase = await createServerSupabaseClient();
   const { NEXT_PUBLIC_APP_URL } = getPublicEnv();
-  await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-    redirectTo: `${NEXT_PUBLIC_APP_URL}/auth/callback?next=/reset-password`,
+  const redirectTo = new URL('/auth/callback?next=/reset-password', NEXT_PUBLIC_APP_URL).toString();
+  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+    redirectTo,
   });
+
+  if (error) {
+    // Log server-side only (keep neutral response to prevent account enumeration).
+    console.error('[auth] resetPasswordForEmail failed:', error.message);
+  }
 
   // Always return neutral confirmation to prevent account enumeration.
   return ok({
