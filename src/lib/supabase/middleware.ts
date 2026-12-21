@@ -14,7 +14,7 @@ const PUBLIC_PATHS = [
 ];
 
 function isPublicPath(pathname: string): boolean {
-  if (pathname.startsWith('/invite/')) return true;
+  if (pathname.startsWith('/invite/') || pathname.startsWith('/reset-link/')) return true;
   return PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 

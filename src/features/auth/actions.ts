@@ -14,10 +14,12 @@ import {
   forgotPasswordSchema,
   loginSchema,
   resetPasswordSchema,
+  resetPasswordWithTokenSchema,
   type AcceptInviteInput,
   type ForgotPasswordInput,
   type LoginInput,
   type ResetPasswordInput,
+  type ResetPasswordWithTokenInput,
 } from '@/features/auth/schemas';
 
 export async function signInAction(
@@ -134,6 +136,85 @@ export async function resetPasswordAction(
   }
 
   return ok({ redirectTo: '/overview' });
+}
+
+export async function completePasswordResetTokenAction(
+  input: ResetPasswordWithTokenInput,
+): Promise<ActionResult<{ redirectTo: string }>> {
+  if (!isAdminSupabaseConfigured()) {
+    return fail('CONFIG', 'Server Supabase credentials are not configured yet.');
+  }
+
+  const parsed = resetPasswordWithTokenSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail(
+      'VALIDATION',
+      'Please satisfy the password requirements.',
+      z.flattenError(parsed.error).fieldErrors,
+    );
+  }
+
+  const admin = createAdminSupabaseClient();
+  const tokenHash = hashInviteToken(parsed.data.token);
+  const nowIso = new Date().toISOString();
+
+  // Atomically claim the single-use token to prevent concurrent replay races.
+  const { data: claimed, error: claimError } = await admin
+    .from('password_reset_tokens')
+    .update({ used_at: nowIso })
+    .eq('token_hash', tokenHash)
+    .is('used_at', null)
+    .is('revoked_at', null)
+    .gt('expires_at', nowIso)
+    .select('id, org_id, user_id')
+    .maybeSingle();
+
+  if (claimError || !claimed) {
+    return fail(
+      'CONFLICT',
+      'This password reset link is invalid, expired, replaced, or already used. Ask an Admin for a new one.',
+    );
+  }
+
+  const { error: updateError } = await admin.auth.admin.updateUserById(claimed.user_id, {
+    password: parsed.data.password,
+  });
+
+  if (updateError) {
+    // Release claim if Supabase Auth update failed so the user is not locked out.
+    await admin.from('password_reset_tokens').update({ used_at: null }).eq('id', claimed.id);
+    console.error('[auth] completePasswordResetToken updateUserById failed:', updateError.message);
+    return fail('VALIDATION', updateError.message || 'Could not update your password.');
+  }
+
+  const { data: profile } = await admin
+    .from('profiles')
+    .select('email')
+    .eq('id', claimed.user_id)
+    .maybeSingle();
+
+  // Metadata only — never store or log the password.
+  await admin.from('audit_logs').insert({
+    org_id: claimed.org_id,
+    actor_id: claimed.user_id,
+    action: 'member.password_reset_link_used',
+    target_type: 'password_reset_token',
+    target_id: claimed.id,
+    details: { email: profile?.email ?? null },
+  });
+
+  if (profile?.email) {
+    const supabase = await createServerSupabaseClient();
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: profile.email,
+      password: parsed.data.password,
+    });
+    if (!signInError) {
+      return ok({ redirectTo: '/overview' });
+    }
+  }
+
+  return ok({ redirectTo: '/login?reset=1' });
 }
 
 export async function acceptInvitationAction(

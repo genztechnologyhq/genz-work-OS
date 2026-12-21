@@ -49,7 +49,24 @@ export const acceptInviteSchema = z
     path: ['confirmPassword'],
   });
 
+export const resetPasswordWithTokenSchema = z
+  .object({
+    token: z.string().min(20, 'Invalid password reset link.'),
+    password: z
+      .string()
+      .min(10, 'Password must be at least 10 characters.')
+      .regex(/[a-z]/, 'Include at least one lowercase letter.')
+      .regex(/[A-Z]/, 'Include at least one uppercase letter.')
+      .regex(/[0-9]/, 'Include at least one number.'),
+    confirmPassword: z.string(),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'Passwords do not match.',
+    path: ['confirmPassword'],
+  });
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+export type ResetPasswordWithTokenInput = z.infer<typeof resetPasswordWithTokenSchema>;
 export type AcceptInviteInput = z.infer<typeof acceptInviteSchema>;

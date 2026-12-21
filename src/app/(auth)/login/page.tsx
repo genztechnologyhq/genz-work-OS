@@ -23,7 +23,13 @@ function getCallbackMessage(detail: string | undefined): string {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; reason?: string; detail?: string; joined?: string }>;
+  searchParams: Promise<{
+    next?: string;
+    reason?: string;
+    detail?: string;
+    joined?: string;
+    reset?: string;
+  }>;
 }) {
   const params = await searchParams;
   const configured = isSupabaseConfigured();
@@ -81,6 +87,13 @@ export default async function LoginPage({
               Request a new reset link
             </Link>
           </div>
+        </div>
+      ) : null}
+
+      {params.reset === '1' ? (
+        <div className="border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200 flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-sm">
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+          <span>Password updated! Sign in with your new password.</span>
         </div>
       ) : null}
 

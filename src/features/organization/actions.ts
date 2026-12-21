@@ -13,7 +13,11 @@ import {
   canManageSkillsCatalog,
 } from '@/lib/auth/permissions';
 import { requireActiveMember } from '@/lib/auth/session';
-import { generateInviteToken, getInviteExpiryDate } from '@/lib/auth/tokens';
+import {
+  generateInviteToken,
+  getInviteExpiryDate,
+  getResetLinkExpiryDate,
+} from '@/lib/auth/tokens';
 import { getPublicEnv, isAdminSupabaseConfigured } from '@/lib/env';
 import { fail, mapPostgresError, ok, type ActionResult } from '@/lib/errors';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
@@ -586,24 +590,44 @@ export async function generateMemberRecoveryLinkAction(input: {
 
   const admin = createAdminSupabaseClient();
   const { NEXT_PUBLIC_APP_URL } = getPublicEnv();
-  const redirectTo = new URL('/auth/callback?next=/reset-password', NEXT_PUBLIC_APP_URL).toString();
-  const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({
-    type: 'recovery',
-    email: profile.email,
-    options: { redirectTo },
-  });
+  const nowIso = new Date().toISOString();
 
-  if (linkError || !linkData?.properties) {
-    console.error('[admin] generateLink recovery failed:', linkError?.message);
-    return fail('INTERNAL', 'Could not generate a recovery link. Please try again.');
+  // Invalidate any prior unused reset links for this member so only the newest link works.
+  await admin
+    .from('password_reset_tokens')
+    .update({ revoked_at: nowIso })
+    .eq('org_id', ctx.organization.id)
+    .eq('user_id', member.user_id)
+    .is('used_at', null)
+    .is('revoked_at', null);
+
+  const { rawToken, tokenHash } = generateInviteToken();
+  const expiresAt = getResetLinkExpiryDate().toISOString();
+
+  const { data: inserted, error: insertError } = await admin
+    .from('password_reset_tokens')
+    .insert({
+      org_id: ctx.organization.id,
+      user_id: member.user_id,
+      token_hash: tokenHash,
+      created_by: ctx.userId,
+      expires_at: expiresAt,
+    })
+    .select('id')
+    .single();
+
+  if (insertError || !inserted) {
+    console.error('[admin] insert password_reset_tokens failed:', insertError?.message);
+    if (insertError?.code === '42P01' || insertError?.code === 'PGRST205') {
+      return fail(
+        'CONFIG',
+        'Run migration 202612210020_password_reset_tokens.sql in Supabase SQL Editor first.',
+      );
+    }
+    return fail('INTERNAL', 'Could not generate a reset link. Please try again.');
   }
 
-  const recoveryUrl = linkData.properties.hashed_token
-    ? new URL(
-        `/auth/confirm?token_hash=${encodeURIComponent(linkData.properties.hashed_token)}&type=recovery&next=/reset-password`,
-        NEXT_PUBLIC_APP_URL,
-      ).toString()
-    : linkData.properties.action_link;
+  const recoveryUrl = `${NEXT_PUBLIC_APP_URL.replace(/\/$/, '')}/reset-link/${rawToken}`;
 
   await admin.from('audit_logs').insert({
     org_id: ctx.organization.id,
@@ -611,7 +635,7 @@ export async function generateMemberRecoveryLinkAction(input: {
     action: 'member.password_reset_link_generated',
     target_type: 'organization_member',
     target_id: member.id,
-    details: { target_user_id: member.user_id, email: profile.email },
+    details: { target_user_id: member.user_id, email: profile.email, expires_at: expiresAt },
   });
 
   revalidatePath('/settings/admin');

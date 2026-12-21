@@ -444,8 +444,8 @@ export function MembersAdminPanel({
                   Option 1 · One-time recovery link (Recommended)
                 </div>
                 <p className="text-genz-muted mt-0.5 text-[11px] leading-relaxed">
-                  Works even without SMTP email setup. Share privately — they choose their own new
-                  password on any phone or laptop.
+                  Valid for 24 hours · single-use · works on any phone or laptop without SMTP or
+                  email limits.
                 </p>
               </div>
               {recoveryUrl ? (

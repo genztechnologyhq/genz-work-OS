@@ -20,6 +20,10 @@ export default function ForgotPasswordPage() {
 
       <ForgotPasswordForm />
 
+      <p className="text-muted-foreground text-center text-xs leading-relaxed">
+        No email received? Ask an Admin to send a one-time reset link — no email delivery required.
+      </p>
+
       <div className="text-center">
         <Link
           href="/login"

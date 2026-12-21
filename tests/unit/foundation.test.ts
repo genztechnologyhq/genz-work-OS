@@ -12,10 +12,19 @@ import {
   canViewTeamPerformance,
   isAssignableRole,
 } from '@/lib/auth/permissions';
-import { generateInviteToken, hashInviteToken } from '@/lib/auth/tokens';
+import {
+  generateInviteToken,
+  getResetLinkExpiryDate,
+  hashInviteToken,
+  RESET_LINK_TTL_HOURS,
+} from '@/lib/auth/tokens';
 import { parsePublicEnv, parseServerEnv } from '@/lib/env';
 import { getInitials, safeInternalRedirect } from '@/lib/utils';
-import { acceptInviteSchema, loginSchema } from '@/features/auth/schemas';
+import {
+  acceptInviteSchema,
+  loginSchema,
+  resetPasswordWithTokenSchema,
+} from '@/features/auth/schemas';
 import { inviteMemberSchema, updateOrganizationSchema } from '@/features/organization/schemas';
 
 describe('RBAC permission predicates', () => {
@@ -171,5 +180,33 @@ describe('Utility & schema guards', () => {
     expect(classifyCallbackFailure('Flow state not found')).toBe('pkce_mismatch');
     expect(classifyCallbackFailure('Token has expired or is invalid')).toBe('expired_or_used');
     expect(classifyCallbackFailure(undefined)).toBe('expired_or_used');
+  });
+
+  it('validates app-managed password reset tokens and 24h expiry', () => {
+    const expiryMs = getResetLinkExpiryDate().getTime() - Date.now();
+    expect(expiryMs).toBeGreaterThan((RESET_LINK_TTL_HOURS - 0.1) * 3600 * 1000);
+    expect(expiryMs).toBeLessThanOrEqual((RESET_LINK_TTL_HOURS + 0.1) * 3600 * 1000);
+
+    expect(
+      resetPasswordWithTokenSchema.safeParse({
+        token: 'x'.repeat(32),
+        password: 'StrongPassword1',
+        confirmPassword: 'StrongPassword1',
+      }).success,
+    ).toBe(true);
+    expect(
+      resetPasswordWithTokenSchema.safeParse({
+        token: 'short',
+        password: 'StrongPassword1',
+        confirmPassword: 'StrongPassword1',
+      }).success,
+    ).toBe(false);
+    expect(
+      resetPasswordWithTokenSchema.safeParse({
+        token: 'x'.repeat(32),
+        password: 'StrongPassword1',
+        confirmPassword: 'DifferentPassword1',
+      }).success,
+    ).toBe(false);
   });
 });
