@@ -19,6 +19,8 @@ import { fail, mapPostgresError, ok, type ActionResult } from '@/lib/errors';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import {
+  adminRecoveryLinkSchema,
+  adminSetPasswordSchema,
   createSkillSchema,
   inviteMemberSchema,
   revokeInvitationSchema,
@@ -539,4 +541,143 @@ export async function updateOrganizationSettingsAction(
   revalidatePath('/overview');
   revalidatePath('/', 'layout');
   return ok({ updated: true });
+}
+
+export async function generateMemberRecoveryLinkAction(input: {
+  memberId: string;
+}): Promise<ActionResult<{ email: string; recoveryUrl: string }>> {
+  const ctx = await requireActiveMember();
+  if (!canEditMemberRoles(ctx.membership)) {
+    return fail('FORBIDDEN', 'Only the primary Admin can generate password reset links.');
+  }
+  if (!isAdminSupabaseConfigured()) {
+    return fail(
+      'CONFIG',
+      'SUPABASE_SERVICE_ROLE_KEY must be configured on the server to reset passwords.',
+    );
+  }
+
+  const parsed = adminRecoveryLinkSchema.safeParse(input);
+  if (!parsed.success) {
+    return fail('VALIDATION', 'Invalid member ID.');
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { data: member } = await supabase
+    .from('organization_members')
+    .select('id, user_id')
+    .eq('id', parsed.data.memberId)
+    .eq('org_id', ctx.organization.id)
+    .maybeSingle();
+
+  if (!member) {
+    return fail('NOT_FOUND', 'Team member not found.');
+  }
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('email')
+    .eq('id', member.user_id)
+    .maybeSingle();
+
+  if (!profile?.email) {
+    return fail('NOT_FOUND', 'Member email address not found.');
+  }
+
+  const admin = createAdminSupabaseClient();
+  const { NEXT_PUBLIC_APP_URL } = getPublicEnv();
+  const redirectTo = new URL('/auth/callback?next=/reset-password', NEXT_PUBLIC_APP_URL).toString();
+  const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({
+    type: 'recovery',
+    email: profile.email,
+    options: { redirectTo },
+  });
+
+  if (linkError || !linkData?.properties) {
+    console.error('[admin] generateLink recovery failed:', linkError?.message);
+    return fail('INTERNAL', 'Could not generate a recovery link. Please try again.');
+  }
+
+  const recoveryUrl = linkData.properties.hashed_token
+    ? new URL(
+        `/auth/callback?token_hash=${encodeURIComponent(linkData.properties.hashed_token)}&type=recovery&next=/reset-password`,
+        NEXT_PUBLIC_APP_URL,
+      ).toString()
+    : linkData.properties.action_link;
+
+  await admin.from('audit_logs').insert({
+    org_id: ctx.organization.id,
+    actor_id: ctx.userId,
+    action: 'member.password_reset_link_generated',
+    target_type: 'organization_member',
+    target_id: member.id,
+    details: { target_user_id: member.user_id, email: profile.email },
+  });
+
+  revalidatePath('/settings/admin');
+  return ok({ email: profile.email, recoveryUrl });
+}
+
+export async function adminSetMemberPasswordAction(input: {
+  memberId: string;
+  password: string;
+}): Promise<ActionResult<{ email: string }>> {
+  const ctx = await requireActiveMember();
+  if (!canEditMemberRoles(ctx.membership)) {
+    return fail('FORBIDDEN', 'Only the primary Admin can set a temporary password.');
+  }
+  if (!isAdminSupabaseConfigured()) {
+    return fail(
+      'CONFIG',
+      'SUPABASE_SERVICE_ROLE_KEY must be configured on the server to reset passwords.',
+    );
+  }
+
+  const parsed = adminSetPasswordSchema.safeParse(input);
+  if (!parsed.success) {
+    const firstErr =
+      parsed.error.issues[0]?.message ?? 'Password does not meet security requirements.';
+    return fail('VALIDATION', firstErr, z.flattenError(parsed.error).fieldErrors);
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { data: member } = await supabase
+    .from('organization_members')
+    .select('id, user_id')
+    .eq('id', parsed.data.memberId)
+    .eq('org_id', ctx.organization.id)
+    .maybeSingle();
+
+  if (!member) {
+    return fail('NOT_FOUND', 'Team member not found.');
+  }
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('email')
+    .eq('id', member.user_id)
+    .maybeSingle();
+
+  const admin = createAdminSupabaseClient();
+  const { error: updateErr } = await admin.auth.admin.updateUserById(member.user_id, {
+    password: parsed.data.password,
+  });
+
+  if (updateErr) {
+    console.error('[admin] updateUserById password failed:', updateErr.message);
+    return fail('INTERNAL', updateErr.message || 'Could not update member password.');
+  }
+
+  // Strictly metadata only — never log the password!
+  await admin.from('audit_logs').insert({
+    org_id: ctx.organization.id,
+    actor_id: ctx.userId,
+    action: 'member.password_reset_by_admin',
+    target_type: 'organization_member',
+    target_id: member.id,
+    details: { target_user_id: member.user_id, email: profile?.email ?? null },
+  });
+
+  revalidatePath('/settings/admin');
+  return ok({ email: profile?.email ?? 'member' });
 }
