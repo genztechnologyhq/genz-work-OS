@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { PageHeader } from '@/components/shared/page-header';
 import { PerformanceClient } from '@/features/performance/components/performance-client';
 import { getTeamPerformancePulse, listPerformanceIndex } from '@/features/performance/queries';
-import { canAccessManagementOverview } from '@/lib/auth/permissions';
+import { canViewTeamPerformance } from '@/lib/auth/permissions';
 import { requireActiveMember } from '@/lib/auth/session';
 import { getTodayIsoDateInOrgZone } from '@/lib/dates';
 
@@ -13,16 +13,16 @@ export const metadata: Metadata = {
 
 export default async function PerformancePage() {
   const ctx = await requireActiveMember();
-  const isManagement = canAccessManagementOverview(ctx.membership);
+  const hasTeamPerformance = canViewTeamPerformance(ctx.membership);
   const todayIso = getTodayIsoDateInOrgZone(ctx.organization.timezone);
 
   const [{ reviews, coverage }, pulse] = await Promise.all([
-    listPerformanceIndex(ctx.organization.id, ctx.userId, ctx.membership.role),
-    isManagement
+    listPerformanceIndex(ctx.organization.id, ctx.userId, hasTeamPerformance),
+    hasTeamPerformance
       ? getTeamPerformancePulse(
           ctx.organization.id,
           ctx.userId,
-          ctx.membership.role,
+          hasTeamPerformance,
           ctx.organization.timezone,
         )
       : Promise.resolve(null),
@@ -32,13 +32,17 @@ export default async function PerformancePage() {
     <div className="space-y-6">
       <PageHeader
         title="Performance & Growth"
-        description="Track real team output across Today, Week, Month, and Overall — paired with private, evidence-based reviews."
+        description={
+          hasTeamPerformance
+            ? 'Track real team output across Today, Week, Month, and Overall — paired with private, evidence-based reviews.'
+            : 'Your private growth timeline, shared feedback, and self-reflections.'
+        }
       />
       <PerformanceClient
         reviews={reviews}
-        coverage={coverage}
+        coverage={hasTeamPerformance ? coverage : []}
         pulse={pulse}
-        isManagement={isManagement}
+        isManagement={hasTeamPerformance}
         currentUserId={ctx.userId}
         todayIso={todayIso}
       />

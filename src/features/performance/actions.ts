@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
-import { canCreateManagerReview } from '@/lib/auth/permissions';
+import { canCreateManagerReview, canViewTeamPerformance } from '@/lib/auth/permissions';
 import { requireActiveMember } from '@/lib/auth/session';
 import { fail, mapPostgresError, ok, type ActionResult } from '@/lib/errors';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
@@ -112,7 +112,7 @@ export async function saveReviewAction(
     return fail('NOT_FOUND', 'Performance review not found or you do not have access.');
   }
 
-  const isEditor = existing.reviewer_id === ctx.userId || ctx.membership.role === 'founder_admin';
+  const isEditor = existing.reviewer_id === ctx.userId || canViewTeamPerformance(ctx.membership);
   if (!isEditor) {
     return fail('FORBIDDEN', 'Only the reviewer or admin can edit this review.');
   }

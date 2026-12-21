@@ -130,7 +130,7 @@ export type OverviewPerformanceSnapshot = {
 export async function listPerformanceIndex(
   orgId: string,
   callerUserId: string,
-  callerRole: OrgRole,
+  hasTeamPerformance: boolean,
 ): Promise<{
   reviews: ReviewListItem[];
   coverage: TeamCoverageRow[];
@@ -209,12 +209,7 @@ export async function listPerformanceIndex(
       (r) => r.status === 'shared' || r.status === 'acknowledged',
     );
     const latestShared = sharedOrAck[0] ?? null;
-    const canStart =
-      m.user_id !== callerUserId &&
-      (callerRole === 'founder_admin' ||
-        (callerRole === 'product_manager' &&
-          m.role !== 'founder_admin' &&
-          m.role !== 'product_manager'));
+    const canStart = hasTeamPerformance && m.user_id !== callerUserId;
 
     return {
       userId: m.user_id,
@@ -548,7 +543,7 @@ export type TeamPerformancePulse = {
 export async function getTeamPerformancePulse(
   orgId: string,
   callerUserId: string,
-  callerRole: OrgRole,
+  hasTeamPerformance: boolean,
   timezone: string,
 ): Promise<TeamPerformancePulse> {
   const supabase = await createServerSupabaseClient();
@@ -811,12 +806,7 @@ export async function getTeamPerformancePulse(
       const memberReviews = sharedReviews
         .filter((r) => r.member_id === m.user_id)
         .sort((a, b) => b.period_end.localeCompare(a.period_end));
-      const canStartReview =
-        m.user_id !== callerUserId &&
-        (callerRole === 'founder_admin' ||
-          (callerRole === 'product_manager' &&
-            m.role !== 'founder_admin' &&
-            m.role !== 'product_manager'));
+      const canStartReview = hasTeamPerformance && m.user_id !== callerUserId;
 
       return {
         userId: m.user_id,

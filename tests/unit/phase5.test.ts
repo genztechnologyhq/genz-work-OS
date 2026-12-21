@@ -95,31 +95,33 @@ describe('Phase 5 Performance & Growth schemas and permissions', () => {
     ).toBe(true);
   });
 
-  it('enforces canCreateManagerReview role boundaries', () => {
-    expect(
-      canCreateManagerReview({ role: 'founder_admin', status: 'active' }, 'product_manager'),
-    ).toBe(true);
-    expect(canCreateManagerReview({ role: 'founder_admin', status: 'active' }, 'developer')).toBe(
-      true,
-    );
-    expect(
-      canCreateManagerReview({ role: 'product_manager', status: 'active' }, 'founder_admin'),
-    ).toBe(false);
-    expect(
-      canCreateManagerReview({ role: 'product_manager', status: 'active' }, 'product_manager'),
-    ).toBe(false);
+  it('enforces canCreateManagerReview strictly for primary Admin with team performance access', () => {
+    const owner = {
+      role: 'founder_admin' as const,
+      status: 'active' as const,
+      can_view_team_performance: true,
+    };
+    const delegatedAdmin = {
+      role: 'founder_admin' as const,
+      status: 'active' as const,
+      can_view_team_performance: false,
+    };
+    expect(canCreateManagerReview(owner, 'product_manager')).toBe(true);
+    expect(canCreateManagerReview(owner, 'developer')).toBe(true);
+    expect(canCreateManagerReview(delegatedAdmin, 'developer')).toBe(false);
+    expect(canCreateManagerReview(delegatedAdmin, 'intern')).toBe(false);
     expect(canCreateManagerReview({ role: 'product_manager', status: 'active' }, 'developer')).toBe(
-      true,
-    );
-    expect(canCreateManagerReview({ role: 'product_manager', status: 'active' }, 'intern')).toBe(
-      true,
+      false,
     );
     expect(canCreateManagerReview({ role: 'project_lead', status: 'active' }, 'developer')).toBe(
       false,
     );
     expect(canCreateManagerReview({ role: 'developer', status: 'active' }, 'intern')).toBe(false);
     expect(
-      canCreateManagerReview({ role: 'founder_admin', status: 'deactivated' }, 'developer'),
+      canCreateManagerReview(
+        { role: 'founder_admin', status: 'deactivated', can_view_team_performance: true },
+        'developer',
+      ),
     ).toBe(false);
   });
 });

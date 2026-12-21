@@ -14,7 +14,11 @@ import { InlineQuickLog } from '@/features/journal/components/inline-quick-log';
 import { getJournalOverviewStats, listJournalTaskOptions } from '@/features/journal/queries';
 import { listProjectOptions } from '@/features/projects/queries';
 import { getOverviewLearningAndCadence } from '@/features/sessions/queries';
-import { canAccessManagementOverview, canCreateProject } from '@/lib/auth/permissions';
+import {
+  canAccessManagementOverview,
+  canCreateProject,
+  canViewTeamPerformance,
+} from '@/lib/auth/permissions';
 import { requireActiveMember } from '@/lib/auth/session';
 import { formatDateOnly, formatDateTimeInOrgZone, getTodayIsoDateInOrgZone } from '@/lib/dates';
 
@@ -276,12 +280,21 @@ export default async function HomePage() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle className="text-sm">Team</CardTitle>
-                <Link
-                  href="/performance"
-                  className="text-genz-accent text-xs font-medium hover:underline"
-                >
-                  Reviews
-                </Link>
+                {canViewTeamPerformance(ctx.membership) ? (
+                  <Link
+                    href="/performance"
+                    className="text-genz-accent text-xs font-medium hover:underline"
+                  >
+                    Reviews
+                  </Link>
+                ) : (
+                  <Link
+                    href="/team"
+                    className="text-genz-accent text-xs font-medium hover:underline"
+                  >
+                    Directory
+                  </Link>
+                )}
               </CardHeader>
               <CardContent className="space-y-1.5">
                 {data.teamWorkload.map((member) => (

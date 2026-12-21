@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import {
   canAccessManagementOverview,
+  canEditMemberRoles,
   canManageInvitations,
   canManageMembers,
   canManageOrganization,
   canManageSkillsCatalog,
   canViewAuditLogs,
+  canViewTeamPerformance,
   isAssignableRole,
 } from '@/lib/auth/permissions';
 import { generateInviteToken, hashInviteToken } from '@/lib/auth/tokens';
@@ -16,24 +18,45 @@ import { acceptInviteSchema, loginSchema } from '@/features/auth/schemas';
 import { inviteMemberSchema, updateOrganizationSchema } from '@/features/organization/schemas';
 
 describe('RBAC permission predicates', () => {
-  it('grants governance strictly to active founder_admin', () => {
-    const founder = { role: 'founder_admin' as const, status: 'active' as const };
-    const deactivatedFounder = { role: 'founder_admin' as const, status: 'deactivated' as const };
+  it('separates primary owner performance/role rights from delegated Admin', () => {
+    const owner = {
+      role: 'founder_admin' as const,
+      status: 'active' as const,
+      can_view_team_performance: true,
+    };
+    const delegatedAdmin = {
+      role: 'founder_admin' as const,
+      status: 'active' as const,
+      can_view_team_performance: false,
+    };
+    const deactivatedOwner = {
+      role: 'founder_admin' as const,
+      status: 'deactivated' as const,
+      can_view_team_performance: true,
+    };
     const pm = { role: 'product_manager' as const, status: 'active' as const };
     const dev = { role: 'developer' as const, status: 'active' as const };
 
-    expect(canManageOrganization(founder)).toBe(true);
-    expect(canManageInvitations(founder)).toBe(true);
-    expect(canManageMembers(founder)).toBe(true);
-    expect(canViewAuditLogs(founder)).toBe(true);
+    expect(canManageOrganization(owner)).toBe(true);
+    expect(canViewTeamPerformance(owner)).toBe(true);
+    expect(canEditMemberRoles(owner)).toBe(true);
 
-    expect(canManageOrganization(deactivatedFounder)).toBe(false);
-    expect(canManageInvitations(deactivatedFounder)).toBe(false);
+    expect(canManageOrganization(delegatedAdmin)).toBe(true);
+    expect(canManageInvitations(delegatedAdmin)).toBe(true);
+    expect(canManageMembers(delegatedAdmin)).toBe(true);
+    expect(canViewAuditLogs(delegatedAdmin)).toBe(true);
+    expect(canViewTeamPerformance(delegatedAdmin)).toBe(false);
+    expect(canEditMemberRoles(delegatedAdmin)).toBe(false);
+
+    expect(canManageOrganization(deactivatedOwner)).toBe(false);
+    expect(canViewTeamPerformance(deactivatedOwner)).toBe(false);
+    expect(canEditMemberRoles(deactivatedOwner)).toBe(false);
 
     expect(canManageOrganization(pm)).toBe(false);
     expect(canManageInvitations(pm)).toBe(false);
     expect(canManageSkillsCatalog(pm)).toBe(true);
     expect(canAccessManagementOverview(pm)).toBe(true);
+    expect(canViewTeamPerformance(pm)).toBe(false);
 
     expect(canManageSkillsCatalog(dev)).toBe(false);
     expect(canAccessManagementOverview(dev)).toBe(false);

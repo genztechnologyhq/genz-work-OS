@@ -18,7 +18,7 @@ import {
   listSkillsCatalog,
   listTeamMembers,
 } from '@/features/organization/queries';
-import { canManageOrganization } from '@/lib/auth/permissions';
+import { canManageOrganization, canViewTeamPerformance } from '@/lib/auth/permissions';
 import { requireActiveMember } from '@/lib/auth/session';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
@@ -60,8 +60,12 @@ export default async function AdminSettingsPage({
     );
   }
 
+  const isOwner = canViewTeamPerformance(ctx.membership);
   const params = await searchParams;
-  const activeTab = params.tab && VALID_TABS.has(params.tab) ? params.tab : 'invitations';
+  const activeTab =
+    params.tab && VALID_TABS.has(params.tab) && (params.tab !== 'dimensions' || isOwner)
+      ? params.tab
+      : 'invitations';
 
   const supabase = await createServerSupabaseClient();
   const [invitations, members, skillsCatalog, logs, { data: dimensionRows }] = await Promise.all([
@@ -96,12 +100,18 @@ export default async function AdminSettingsPage({
           <TabsTrigger value="members">Members ({members.length})</TabsTrigger>
           <TabsTrigger value="skills">Skills ({skillsCatalog.length})</TabsTrigger>
           <TabsTrigger value="organization">Organization</TabsTrigger>
-          <TabsTrigger value="dimensions">Dimensions ({dimensions.length})</TabsTrigger>
+          {isOwner ? (
+            <TabsTrigger value="dimensions">Dimensions ({dimensions.length})</TabsTrigger>
+          ) : null}
           <TabsTrigger value="audit">Audit Log ({logs.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="invitations">
-          <InvitationsPanel invitations={invitations} orgTimezone={ctx.organization.timezone} />
+          <InvitationsPanel
+            invitations={invitations}
+            orgTimezone={ctx.organization.timezone}
+            canInviteAdmin={isOwner}
+          />
         </TabsContent>
 
         <TabsContent value="members">
@@ -109,6 +119,7 @@ export default async function AdminSettingsPage({
             members={members}
             currentUserId={ctx.userId}
             orgTimezone={ctx.organization.timezone}
+            canEditRoles={isOwner}
           />
         </TabsContent>
 
@@ -131,9 +142,11 @@ export default async function AdminSettingsPage({
           />
         </TabsContent>
 
-        <TabsContent value="dimensions">
-          <DimensionsAdminPanel dimensions={dimensions} />
-        </TabsContent>
+        {isOwner ? (
+          <TabsContent value="dimensions">
+            <DimensionsAdminPanel dimensions={dimensions} />
+          </TabsContent>
+        ) : null}
 
         <TabsContent value="audit">
           <AuditLogTable logs={logs} orgTimezone={ctx.organization.timezone} />

@@ -29,9 +29,20 @@ import { formatDateInOrgZone } from '@/lib/dates';
 interface InvitationsPanelProps {
   invitations: InvitationListItem[];
   orgTimezone: string;
+  canInviteAdmin?: boolean;
 }
 
-export function InvitationsPanel({ invitations, orgTimezone }: InvitationsPanelProps) {
+export function InvitationsPanel({
+  invitations,
+  orgTimezone,
+  canInviteAdmin = false,
+}: InvitationsPanelProps) {
+  const availableRoles = canInviteAdmin
+    ? ORG_ROLES
+    : ORG_ROLES.filter((role) => role !== 'founder_admin');
+  const availablePresets = canInviteAdmin
+    ? GENZ_TEAM_PRESETS
+    : GENZ_TEAM_PRESETS.filter((preset) => preset.role !== 'founder_admin');
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [generatedLink, setGeneratedLink] = useState<{ email: string; url: string } | null>(null);
@@ -109,7 +120,7 @@ export function InvitationsPanel({ invitations, orgTimezone }: InvitationsPanelP
         <div className="mb-5 space-y-2">
           <div className="text-genz-muted text-[11px] font-medium">Quick team presets</div>
           <div className="flex flex-wrap gap-1.5">
-            {GENZ_TEAM_PRESETS.map((preset) => (
+            {availablePresets.map((preset) => (
               <button
                 key={preset.id}
                 type="button"
@@ -151,7 +162,7 @@ export function InvitationsPanel({ invitations, orgTimezone }: InvitationsPanelP
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {ORG_ROLES.map((role) => (
+                {availableRoles.map((role) => (
                   <SelectItem key={role} value={role}>
                     {ORG_ROLE_LABELS[role]}
                   </SelectItem>

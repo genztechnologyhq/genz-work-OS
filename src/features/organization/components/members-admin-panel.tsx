@@ -6,8 +6,9 @@ import { useRouter } from 'next/navigation';
 import { Loader2, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { MemberStatusBadge } from '@/components/shared/role-badge';
+import { MemberStatusBadge, RoleBadge } from '@/components/shared/role-badge';
 import { UserAvatar } from '@/components/shared/user-avatar';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -40,9 +41,15 @@ interface MembersAdminPanelProps {
   members: TeamMemberRecord[];
   currentUserId: string;
   orgTimezone: string;
+  canEditRoles: boolean;
 }
 
-export function MembersAdminPanel({ members, currentUserId, orgTimezone }: MembersAdminPanelProps) {
+export function MembersAdminPanel({
+  members,
+  currentUserId,
+  orgTimezone,
+  canEditRoles,
+}: MembersAdminPanelProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [editing, setEditing] = useState<TeamMemberRecord | null>(null);
@@ -118,8 +125,9 @@ export function MembersAdminPanel({ members, currentUserId, orgTimezone }: Membe
       <div className="border-genz-border-subtle border-b px-6 py-4">
         <h2 className="font-display text-sm font-bold tracking-[-0.02em]">Organization members</h2>
         <p className="text-genz-muted mt-0.5 text-xs">
-          Edit job titles, teams, and specializations anytime. Deactivating a member revokes access
-          immediately while preserving history. The last active Admin cannot be removed.
+          {canEditRoles
+            ? 'Edit roles, titles, and teams anytime. Promoting a teammate to Admin grants operational rights without team performance visibility.'
+            : 'You can edit non-owner job titles and teams. Only the primary Admin can change roles, deactivate members, or view team performance.'}
         </p>
       </div>
       <div className="overflow-x-auto">
@@ -150,6 +158,15 @@ export function MembersAdminPanel({ members, currentUserId, orgTimezone }: Membe
                           <span className="text-genz-muted ml-1.5 text-xs font-normal">(you)</span>
                         ) : null}
                       </Link>
+                      {member.canViewTeamPerformance ? (
+                        <Badge variant="brand" className="ml-2 text-[10px]">
+                          Owner · Team Performance
+                        </Badge>
+                      ) : member.role === 'founder_admin' ? (
+                        <Badge variant="secondary" className="ml-2 text-[10px]">
+                          Delegated Admin
+                        </Badge>
+                      ) : null}
                       <div className="text-genz-muted truncate text-xs">{member.email}</div>
                     </div>
                   </div>
@@ -163,24 +180,28 @@ export function MembersAdminPanel({ members, currentUserId, orgTimezone }: Membe
                   </div>
                 </td>
                 <td className="px-4 py-3">
-                  <Select
-                    value={member.role}
-                    disabled={isPending}
-                    onValueChange={(value) =>
-                      handleRoleChange(member.memberId, member.fullName, value as OrgRole)
-                    }
-                  >
-                    <SelectTrigger className="h-8 w-40 text-xs">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {ORG_ROLES.map((role) => (
-                        <SelectItem key={role} value={role}>
-                          {ORG_ROLE_LABELS[role]}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  {canEditRoles ? (
+                    <Select
+                      value={member.role}
+                      disabled={isPending}
+                      onValueChange={(value) =>
+                        handleRoleChange(member.memberId, member.fullName, value as OrgRole)
+                      }
+                    >
+                      <SelectTrigger className="h-8 w-40 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {ORG_ROLES.map((role) => (
+                          <SelectItem key={role} value={role}>
+                            {ORG_ROLE_LABELS[role]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <RoleBadge role={member.role} />
+                  )}
                 </td>
                 <td className="px-4 py-3">
                   <MemberStatusBadge status={member.status} />
@@ -190,28 +211,32 @@ export function MembersAdminPanel({ members, currentUserId, orgTimezone }: Membe
                 </td>
                 <td className="px-6 py-3 text-right">
                   <div className="inline-flex items-center gap-1">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={isPending}
-                      onClick={() => openEdit(member)}
-                    >
-                      <Pencil className="size-3.5" />
-                      Edit
-                    </Button>
-                    <Button
-                      variant={member.status === 'active' ? 'ghost' : 'outline'}
-                      size="sm"
-                      disabled={isPending}
-                      onClick={() => handleStatusToggle(member)}
-                      className={
-                        member.status === 'active'
-                          ? 'text-destructive hover:text-destructive'
-                          : undefined
-                      }
-                    >
-                      {member.status === 'active' ? 'Deactivate' : 'Reactivate'}
-                    </Button>
+                    {canEditRoles || !member.canViewTeamPerformance ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={isPending}
+                        onClick={() => openEdit(member)}
+                      >
+                        <Pencil className="size-3.5" />
+                        Edit
+                      </Button>
+                    ) : null}
+                    {canEditRoles ? (
+                      <Button
+                        variant={member.status === 'active' ? 'ghost' : 'outline'}
+                        size="sm"
+                        disabled={isPending}
+                        onClick={() => handleStatusToggle(member)}
+                        className={
+                          member.status === 'active'
+                            ? 'text-destructive hover:text-destructive'
+                            : undefined
+                        }
+                      >
+                        {member.status === 'active' ? 'Deactivate' : 'Reactivate'}
+                      </Button>
+                    ) : null}
                   </div>
                 </td>
               </tr>

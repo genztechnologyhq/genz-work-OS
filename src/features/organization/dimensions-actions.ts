@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
-import { canManageOrganization } from '@/lib/auth/permissions';
+import { canViewTeamPerformance } from '@/lib/auth/permissions';
 import { requireActiveMember } from '@/lib/auth/session';
 import { fail, mapPostgresError, ok, type ActionResult } from '@/lib/errors';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
@@ -19,8 +19,8 @@ export async function updatePerformanceDimensionAction(
   input: z.infer<typeof updateDimensionSchema>,
 ): Promise<ActionResult<{ updated: true }>> {
   const ctx = await requireActiveMember();
-  if (!canManageOrganization(ctx.membership)) {
-    return fail('FORBIDDEN', 'Only Admins can edit performance dimensions.');
+  if (!canViewTeamPerformance(ctx.membership)) {
+    return fail('FORBIDDEN', 'Only the primary Admin can edit performance dimensions.');
   }
 
   const parsed = updateDimensionSchema.safeParse(input);

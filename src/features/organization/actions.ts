@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 import { ALLOWED_AVATAR_MIME_TYPES, MAX_AVATAR_BYTES } from '@/lib/auth/avatars';
 import {
+  canEditMemberRoles,
   canManageInvitations,
   canManageMembers,
   canManageOrganization,
@@ -263,6 +264,10 @@ export async function createInvitationAction(
     );
   }
 
+  if (parsed.data.role === 'founder_admin' && !canEditMemberRoles(ctx.membership)) {
+    return fail('FORBIDDEN', 'Only the primary Admin can invite another Admin.');
+  }
+
   const supabase = await createServerSupabaseClient();
 
   // Check if an existing profile with this email is already an active member
@@ -380,8 +385,8 @@ export async function updateMemberRoleAction(input: {
   role: string;
 }): Promise<ActionResult<{ updated: true }>> {
   const ctx = await requireActiveMember();
-  if (!canManageMembers(ctx.membership)) {
-    return fail('FORBIDDEN', 'Only Admins can change member roles.');
+  if (!canEditMemberRoles(ctx.membership)) {
+    return fail('FORBIDDEN', 'Only the primary Admin can change member roles.');
   }
 
   const parsed = updateMemberRoleSchema.safeParse(input);
@@ -421,6 +426,18 @@ export async function updateMemberDetailsAction(input: {
   }
 
   const supabase = await createServerSupabaseClient();
+  if (!canEditMemberRoles(ctx.membership)) {
+    const { data: target } = await supabase
+      .from('organization_members')
+      .select('can_view_team_performance')
+      .eq('id', parsed.data.memberId)
+      .eq('org_id', ctx.organization.id)
+      .maybeSingle();
+    if (target?.can_view_team_performance) {
+      return fail('FORBIDDEN', 'Delegated Admins cannot edit the primary Admin profile.');
+    }
+  }
+
   const { error } = await supabase
     .from('organization_members')
     .update({
@@ -443,8 +460,8 @@ export async function setMemberStatusAction(input: {
   status: 'active' | 'deactivated';
 }): Promise<ActionResult<{ updated: true; warning?: string }>> {
   const ctx = await requireActiveMember();
-  if (!canManageMembers(ctx.membership)) {
-    return fail('FORBIDDEN', 'Only Admins can deactivate or reactivate members.');
+  if (!canEditMemberRoles(ctx.membership)) {
+    return fail('FORBIDDEN', 'Only the primary Admin can deactivate or reactivate members.');
   }
 
   const parsed = updateMemberStatusSchema.safeParse(input);

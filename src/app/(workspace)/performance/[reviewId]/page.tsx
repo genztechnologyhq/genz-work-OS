@@ -6,7 +6,7 @@ import {
   getPerformanceReviewDetail,
   getReviewPeriodEvidence,
 } from '@/features/performance/queries';
-import { canAccessManagementOverview } from '@/lib/auth/permissions';
+import { canViewTeamPerformance } from '@/lib/auth/permissions';
 import { requireActiveMember } from '@/lib/auth/session';
 
 export const metadata: Metadata = {
@@ -32,16 +32,15 @@ export default async function PerformanceReviewDetailPage({
     ctx.organization.timezone,
   );
 
-  const isFounder = ctx.membership.role === 'founder_admin';
+  const isOwner = canViewTeamPerformance(ctx.membership);
   const isReviewer = review.reviewerId === ctx.userId;
   const isSubject = review.memberId === ctx.userId;
   const isSelfReflection = review.reviewPeriodType === 'self_reflection';
 
-  const canEdit = isReviewer || isFounder;
+  const canEdit = isReviewer || isOwner;
   const canRespond = !isSelfReflection && isSubject && review.status !== 'draft';
-  const canDelete = isFounder || (isReviewer && review.status === 'draft');
-  const canAddGoal =
-    canAccessManagementOverview(ctx.membership) || (isSubject && review.status !== 'draft');
+  const canDelete = isOwner || (isReviewer && review.status === 'draft');
+  const canAddGoal = isOwner || (isSubject && review.status !== 'draft');
 
   return (
     <ReviewComposerClient

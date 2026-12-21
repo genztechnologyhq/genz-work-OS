@@ -21,6 +21,7 @@ export type TeamMemberRecord = {
   orgId: string;
   role: OrgRole;
   status: MemberStatus;
+  canViewTeamPerformance: boolean;
   department: string | null;
   jobTitle: string | null;
   specialization: string | null;
@@ -115,6 +116,7 @@ export async function listTeamMembers(orgId: string): Promise<TeamMemberRecord[]
       orgId: m.org_id,
       role: m.role,
       status: m.status,
+      canViewTeamPerformance: m.can_view_team_performance,
       department: m.department,
       jobTitle: m.job_title,
       specialization: m.specialization,

@@ -98,6 +98,7 @@ export type Database = {
           user_id: string;
           role: Database['public']['Enums']['org_role'];
           status: Database['public']['Enums']['member_status'];
+          can_view_team_performance: boolean;
           department: string | null;
           job_title: string | null;
           specialization: string | null;
@@ -114,6 +115,7 @@ export type Database = {
           user_id: string;
           role: Database['public']['Enums']['org_role'];
           status?: Database['public']['Enums']['member_status'];
+          can_view_team_performance?: boolean;
           department?: string | null;
           job_title?: string | null;
           specialization?: string | null;
@@ -130,6 +132,7 @@ export type Database = {
           user_id?: string;
           role?: Database['public']['Enums']['org_role'];
           status?: Database['public']['Enums']['member_status'];
+          can_view_team_performance?: boolean;
           department?: string | null;
           job_title?: string | null;
           specialization?: string | null;
@@ -1297,6 +1300,7 @@ export type Database = {
         Args: { p_org_id: string; p_roles: Database['public']['Enums']['org_role'][] };
         Returns: boolean;
       };
+      has_team_performance_access: { Args: { p_org_id: string }; Returns: boolean };
       shares_active_org_with: { Args: { p_target_user_id: string }; Returns: boolean };
       is_any_active_member: { Args: Record<string, never>; Returns: boolean };
       is_any_active_founder_admin: { Args: Record<string, never>; Returns: boolean };

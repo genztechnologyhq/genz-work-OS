@@ -85,8 +85,9 @@ async function main() {
     user_id: userId,
     role: 'founder_admin',
     status: 'active',
+    can_view_team_performance: true,
     department: 'Leadership',
-    job_title: 'Founder / Product Manager',
+    job_title: 'Admin',
   });
 
   if (memberError) {

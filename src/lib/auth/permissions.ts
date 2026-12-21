@@ -309,10 +309,21 @@ export const REACTION_TYPES: readonly ReactionType[] = [
 type RoleActor = {
   role: OrgRole;
   status: MemberStatus;
+  can_view_team_performance?: boolean | null;
 };
 
 function isActive(actor: RoleActor | null | undefined): actor is RoleActor {
   return Boolean(actor && actor.status === 'active');
+}
+
+export function canViewTeamPerformance(actor: RoleActor | null | undefined): boolean {
+  return (
+    isActive(actor) && actor.role === 'founder_admin' && actor.can_view_team_performance === true
+  );
+}
+
+export function canEditMemberRoles(actor: RoleActor | null | undefined): boolean {
+  return canViewTeamPerformance(actor);
 }
 
 export function canManageOrganization(actor: RoleActor | null | undefined): boolean {
@@ -414,13 +425,8 @@ export const INTERN_MILESTONE_OPTIONS = [
 
 export function canCreateManagerReview(
   actor: RoleActor | null | undefined,
-  targetRole?: OrgRole | null,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  _targetRole?: OrgRole | null,
 ): boolean {
-  if (!isActive(actor)) return false;
-  if (actor.role === 'founder_admin') return true;
-  if (actor.role === 'product_manager') {
-    if (!targetRole) return true;
-    return targetRole !== 'founder_admin' && targetRole !== 'product_manager';
-  }
-  return false;
+  return canViewTeamPerformance(actor);
 }
