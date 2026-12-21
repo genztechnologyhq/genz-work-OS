@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { classifyCallbackFailure, isAllowedOtpType } from '@/lib/auth/otp';
 import {
   canAccessManagementOverview,
   canEditMemberRoles,
@@ -154,5 +155,21 @@ describe('Utility & schema guards', () => {
         fridaySessionDefaultTime: '15:00',
       }).success,
     ).toBe(true);
+  });
+
+  it('validates OTP types and classifies auth callback failures', () => {
+    expect(isAllowedOtpType('recovery')).toBe(true);
+    expect(isAllowedOtpType('invite')).toBe(true);
+    expect(isAllowedOtpType('unknown')).toBe(false);
+    expect(isAllowedOtpType(null)).toBe(false);
+
+    expect(
+      classifyCallbackFailure(
+        'invalid request: both auth code and code verifier should be non-empty',
+      ),
+    ).toBe('pkce_mismatch');
+    expect(classifyCallbackFailure('Flow state not found')).toBe('pkce_mismatch');
+    expect(classifyCallbackFailure('Token has expired or is invalid')).toBe('expired_or_used');
+    expect(classifyCallbackFailure(undefined)).toBe('expired_or_used');
   });
 });

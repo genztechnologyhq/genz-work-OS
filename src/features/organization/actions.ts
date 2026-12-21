@@ -600,7 +600,7 @@ export async function generateMemberRecoveryLinkAction(input: {
 
   const recoveryUrl = linkData.properties.hashed_token
     ? new URL(
-        `/auth/callback?token_hash=${encodeURIComponent(linkData.properties.hashed_token)}&type=recovery&next=/reset-password`,
+        `/auth/confirm?token_hash=${encodeURIComponent(linkData.properties.hashed_token)}&type=recovery&next=/reset-password`,
         NEXT_PUBLIC_APP_URL,
       ).toString()
     : linkData.properties.action_link;

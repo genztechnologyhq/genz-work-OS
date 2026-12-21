@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { AlertTriangle, CheckCircle2, Info, ShieldAlert } from 'lucide-react';
 
 import { LoginForm } from '@/features/auth/components/login-form';
@@ -9,10 +10,20 @@ export const metadata: Metadata = {
   title: 'Sign in',
 };
 
+function getCallbackMessage(detail: string | undefined): string {
+  if (detail === 'pkce_mismatch') {
+    return 'This reset link must be opened in the same browser where you requested it. Try opening it there, request a new link, or ask an Admin for a one-time link.';
+  }
+  if (detail === 'missing_token') {
+    return 'This authentication link was missing its verification token. Request a fresh link or ask an Admin for a one-time recovery link.';
+  }
+  return 'That authentication link expired or was already used. Request a new link or ask an Admin for a one-time recovery link.';
+}
+
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; reason?: string; joined?: string }>;
+  searchParams: Promise<{ next?: string; reason?: string; detail?: string; joined?: string }>;
 }) {
   const params = await searchParams;
   const configured = isSupabaseConfigured();
@@ -52,8 +63,8 @@ export default async function LoginPage({
         <div className="border-destructive/30 bg-destructive/10 text-destructive flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-sm">
           <ShieldAlert className="mt-0.5 size-4 shrink-0" />
           <span>
-            Your account does not have an active membership in GenZ Work OS. Contact an Admin if
-            you believe this is a mistake.
+            Your account does not have an active membership in GenZ Work OS. Contact an Admin if you
+            believe this is a mistake.
           </span>
         </div>
       ) : null}
@@ -61,7 +72,15 @@ export default async function LoginPage({
       {params.reason === 'callback' ? (
         <div className="border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-200 flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-sm">
           <Info className="mt-0.5 size-4 shrink-0" />
-          <span>That authentication link expired or was already used. Please sign in again.</span>
+          <div className="space-y-1.5">
+            <p>{getCallbackMessage(params.detail)}</p>
+            <Link
+              href="/forgot-password"
+              className="inline-block text-xs font-semibold underline underline-offset-4 hover:opacity-80"
+            >
+              Request a new reset link
+            </Link>
+          </div>
         </div>
       ) : null}
 
