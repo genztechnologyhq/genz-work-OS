@@ -175,6 +175,66 @@ export async function listLearningRecords(
   });
 }
 
+export async function listSharedResources(
+  orgId: string,
+  limit = 200,
+): Promise<LearningRecordItem[]> {
+  const supabase = await createServerSupabaseClient();
+  const [{ data: rows }, { data: profiles }, { data: projects }] = await Promise.all([
+    supabase
+      .from('learning_records')
+      .select('*')
+      .eq('org_id', orgId)
+      .eq('is_shared', true)
+      .not('resource_url', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(limit),
+    supabase.from('profiles').select('id, full_name, avatar_path'),
+    supabase.from('projects').select('id, name, code').eq('org_id', orgId),
+  ]);
+
+  if (!rows || rows.length === 0) return [];
+
+  const avatarMap = await createAvatarUrlMap(
+    supabase,
+    (profiles ?? []).map((p) => p.avatar_path),
+  );
+  const profileMap = new Map(
+    (profiles ?? []).map((p) => [
+      p.id,
+      {
+        fullName: p.full_name,
+        avatarUrl: p.avatar_path ? (avatarMap.get(p.avatar_path) ?? null) : null,
+      },
+    ]),
+  );
+  const projectMap = new Map((projects ?? []).map((p) => [p.id, p]));
+
+  return rows.map((r) => {
+    const author = profileMap.get(r.user_id);
+    const project = r.project_id ? projectMap.get(r.project_id) : undefined;
+    return {
+      id: r.id,
+      userId: r.user_id,
+      authorName: author?.fullName ?? 'Team Member',
+      authorAvatarUrl: author?.avatarUrl ?? null,
+      title: r.title,
+      recordType: r.record_type,
+      summary: r.summary,
+      keyTakeaways: r.key_takeaways,
+      resourceUrl: r.resource_url,
+      projectId: r.project_id,
+      projectName: project?.name ?? null,
+      projectCode: project?.code ?? null,
+      goalId: r.goal_id,
+      skillTags: r.skill_tags,
+      isShared: r.is_shared,
+      learnedOn: r.learned_on,
+      updatedAt: r.updated_at,
+    };
+  });
+}
+
 export async function listWeeklyReflections(orgId: string): Promise<WeeklyReflectionItem[]> {
   const supabase = await createServerSupabaseClient();
   const [{ data: rows }, { data: profiles }] = await Promise.all([

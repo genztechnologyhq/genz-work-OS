@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  normalizeResourceUrl,
   saveGoalSchema,
   saveLearningRecordSchema,
   saveMentorshipRecordSchema,
+  saveSharedResourceSchema,
   saveWeeklyReflectionSchema,
 } from '@/features/learning/schemas';
 import {
@@ -139,5 +141,39 @@ describe('Phase 4 Learning & Sessions schemas and permissions', () => {
     expect(canManageSessions({ role: 'designer', status: 'active' })).toBe(false);
     expect(canManageSessions({ role: 'intern', status: 'active' })).toBe(false);
     expect(canManageSessions({ role: 'founder_admin', status: 'deactivated' })).toBe(false);
+  });
+
+  it('normalizes bare domains and validates shared resource links safely', () => {
+    expect(normalizeResourceUrl('roadmap.sh')).toBe('https://roadmap.sh');
+    expect(normalizeResourceUrl('https://docs.flutter.dev')).toBe('https://docs.flutter.dev');
+    expect(normalizeResourceUrl('javascript:alert(1)')).toBe('javascript:alert(1)');
+
+    expect(
+      saveSharedResourceSchema.safeParse({
+        title: 'Roadmap.sh',
+        resourceUrl: 'roadmap.sh/backend',
+        recordType: 'course',
+        skillTags: ['backend'],
+        learnedOn: '2026-12-22',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      saveSharedResourceSchema.safeParse({
+        title: 'Unsafe',
+        resourceUrl: 'javascript:alert(1)',
+        recordType: 'article',
+        learnedOn: '2026-12-22',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      saveSharedResourceSchema.safeParse({
+        title: 'Missing link',
+        resourceUrl: '',
+        recordType: 'video',
+        learnedOn: '2026-12-22',
+      }).success,
+    ).toBe(false);
   });
 });

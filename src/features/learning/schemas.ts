@@ -77,7 +77,41 @@ export const saveMentorshipRecordSchema = z.object({
   nextCheckIn: isoDateOptional.nullable(),
 });
 
+export function normalizeResourceUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return trimmed;
+  if (trimmed.includes('.') && !/\s/.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
+  return trimmed;
+}
+
+const requiredHttpUrl = z
+  .string()
+  .transform(normalizeResourceUrl)
+  .refine((val) => {
+    if (!val) return false;
+    try {
+      const parsed = new URL(val);
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    } catch {
+      return false;
+    }
+  }, 'Enter a valid link (e.g. https://roadmap.sh).');
+
+export const saveSharedResourceSchema = z.object({
+  id: z.uuid().optional(),
+  title: z.string().trim().min(2, 'Enter a title.').max(160),
+  resourceUrl: requiredHttpUrl,
+  recordType: learningRecordTypeEnum,
+  description: z.string().trim().max(1000).optional().or(z.literal('')),
+  skillTags: z.array(z.string().trim().min(1).max(32)).max(12).optional(),
+  learnedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD format.'),
+});
+
 export type SaveGoalInput = z.infer<typeof saveGoalSchema>;
 export type SaveLearningRecordInput = z.infer<typeof saveLearningRecordSchema>;
+export type SaveSharedResourceInput = z.infer<typeof saveSharedResourceSchema>;
 export type SaveWeeklyReflectionInput = z.infer<typeof saveWeeklyReflectionSchema>;
 export type SaveMentorshipRecordInput = z.infer<typeof saveMentorshipRecordSchema>;

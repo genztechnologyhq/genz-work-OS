@@ -38,7 +38,7 @@ export const WORKSPACE_NAV_ITEMS: readonly NavItem[] = [
     label: 'Knowledge',
     href: '/knowledge',
     icon: BookOpen,
-    matchPrefixes: ['/knowledge', '/learning', '/sessions', '/my/notes'],
+    matchPrefixes: ['/knowledge', '/resources', '/learning', '/sessions', '/my/notes'],
   },
   { label: 'My Profile', href: '/my/profile', icon: UserCircle, matchPrefixes: ['/my/profile'] },
 ] as const;
@@ -67,6 +67,7 @@ export const MY_WORK_TABS = [
 
 export const KNOWLEDGE_TABS = [
   { label: 'Docs', href: '/knowledge' },
+  { label: 'Resources', href: '/resources' },
   { label: 'Learning', href: '/learning' },
   { label: 'Sessions', href: '/sessions' },
   { label: 'Private Notes', href: '/my/notes' },

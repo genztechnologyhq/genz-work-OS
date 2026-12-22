@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
+import { LEARNING_RECORD_TYPE_LABELS } from '@/lib/auth/permissions';
 import { requireActiveMember } from '@/lib/auth/session';
 import { fail, mapPostgresError, ok, type ActionResult } from '@/lib/errors';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
@@ -10,10 +11,12 @@ import {
   saveGoalSchema,
   saveLearningRecordSchema,
   saveMentorshipRecordSchema,
+  saveSharedResourceSchema,
   saveWeeklyReflectionSchema,
   type SaveGoalInput,
   type SaveLearningRecordInput,
   type SaveMentorshipRecordInput,
+  type SaveSharedResourceInput,
   type SaveWeeklyReflectionInput,
 } from '@/features/learning/schemas';
 
@@ -125,6 +128,7 @@ export async function saveLearningRecordAction(
       .select('id')
       .single();
     if (error || !data) return mapPostgresError(error);
+    revalidatePath('/resources');
     revalidatePath('/learning');
     revalidatePath('/activity');
     revalidatePath('/overview');
@@ -142,6 +146,68 @@ export async function saveLearningRecordAction(
     .single();
   if (error || !data) return mapPostgresError(error);
 
+  revalidatePath('/resources');
+  revalidatePath('/learning');
+  revalidatePath('/activity');
+  revalidatePath('/overview');
+  return ok({ id: data.id });
+}
+
+export async function saveSharedResourceAction(
+  input: SaveSharedResourceInput,
+): Promise<ActionResult<{ id: string }>> {
+  const ctx = await requireActiveMember();
+  const parsed = saveSharedResourceSchema.safeParse(input);
+  if (!parsed.success) {
+    const firstErr = parsed.error.issues[0]?.message ?? 'Please check the title and link.';
+    return fail('VALIDATION', firstErr, z.flattenError(parsed.error).fieldErrors);
+  }
+
+  const skillTags = Array.from(
+    new Set((parsed.data.skillTags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean)),
+  );
+  const typeLabel = LEARNING_RECORD_TYPE_LABELS[parsed.data.recordType].toLowerCase();
+  const summary = parsed.data.description?.trim() || `Shared ${typeLabel} resource.`;
+  const supabase = await createServerSupabaseClient();
+
+  const payload = {
+    title: parsed.data.title,
+    record_type: parsed.data.recordType,
+    summary,
+    resource_url: parsed.data.resourceUrl,
+    skill_tags: skillTags,
+    is_shared: true,
+    learned_on: parsed.data.learnedOn,
+  };
+
+  if (parsed.data.id) {
+    const { data, error } = await supabase
+      .from('learning_records')
+      .update(payload)
+      .eq('id', parsed.data.id)
+      .eq('user_id', ctx.userId)
+      .select('id')
+      .single();
+    if (error || !data) return mapPostgresError(error);
+    revalidatePath('/resources');
+    revalidatePath('/learning');
+    revalidatePath('/activity');
+    revalidatePath('/overview');
+    return ok({ id: data.id });
+  }
+
+  const { data, error } = await supabase
+    .from('learning_records')
+    .insert({
+      ...payload,
+      org_id: ctx.organization.id,
+      user_id: ctx.userId,
+    })
+    .select('id')
+    .single();
+  if (error || !data) return mapPostgresError(error);
+
+  revalidatePath('/resources');
   revalidatePath('/learning');
   revalidatePath('/activity');
   revalidatePath('/overview');
@@ -159,7 +225,9 @@ export async function deleteLearningRecordAction(
     .eq('id', id)
     .eq('user_id', ctx.userId);
   if (error) return mapPostgresError(error);
+  revalidatePath('/resources');
   revalidatePath('/learning');
+  revalidatePath('/activity');
   return ok({ deleted: true });
 }
 
