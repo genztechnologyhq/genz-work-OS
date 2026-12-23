@@ -1350,6 +1350,38 @@ export type Database = {
         };
         Relationships: [];
       };
+      team_announcements: {
+        Row: {
+          id: string;
+          org_id: string;
+          author_id: string;
+          title: string;
+          body: string;
+          target_department: string | null;
+          priority: string;
+          is_pinned: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          author_id: string;
+          title: string;
+          body: string;
+          target_department?: string | null;
+          priority?: string;
+          is_pinned?: boolean;
+        };
+        Update: {
+          title?: string;
+          body?: string;
+          target_department?: string | null;
+          priority?: string;
+          is_pinned?: boolean;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {

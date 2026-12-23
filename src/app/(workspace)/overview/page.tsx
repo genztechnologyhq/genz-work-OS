@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ActivityFeedClient } from '@/features/activity/components/activity-feed-client';
 import { listActivityFeed } from '@/features/activity/queries';
+import { HomeAnnouncementsStrip } from '@/features/announcements/components/home-announcements-strip';
+import { listAnnouncements } from '@/features/announcements/queries';
 import { HomeTaskList } from '@/features/dashboard/components/home-task-list';
 import { getManagementDashboardData, getMemberDashboardData } from '@/features/dashboard/queries';
 import { InlineQuickLog } from '@/features/journal/components/inline-quick-log';
@@ -33,18 +35,20 @@ export default async function HomePage() {
     ctx.profile.display_name?.trim() || ctx.profile.full_name.split(' ')[0] || 'Team';
   const todayIso = getTodayIsoDateInOrgZone(ctx.organization.timezone);
 
-  const [projects, taskOptions, journalStats, rhythm, activityPage] = await Promise.all([
-    listProjectOptions(ctx.organization.id),
-    listJournalTaskOptions(ctx.organization.id),
-    getJournalOverviewStats(ctx.organization.id, ctx.userId, todayIso, isMgmt),
-    getOverviewLearningAndCadence(
-      ctx.organization.id,
-      ctx.userId,
-      ctx.organization.timezone,
-      ctx.organization.weekly_meeting_target,
-    ),
-    listActivityFeed(ctx.organization.id, ctx.userId, { limit: 15 }),
-  ]);
+  const [projects, taskOptions, journalStats, rhythm, activityPage, announcements] =
+    await Promise.all([
+      listProjectOptions(ctx.organization.id),
+      listJournalTaskOptions(ctx.organization.id),
+      getJournalOverviewStats(ctx.organization.id, ctx.userId, todayIso, isMgmt),
+      getOverviewLearningAndCadence(
+        ctx.organization.id,
+        ctx.userId,
+        ctx.organization.timezone,
+        ctx.organization.weekly_meeting_target,
+      ),
+      listActivityFeed(ctx.organization.id, ctx.userId, { limit: 15 }),
+      listAnnouncements(ctx.organization.id, 3),
+    ]);
 
   const currentUser = {
     id: ctx.userId,
@@ -78,6 +82,8 @@ export default async function HomePage() {
           }
         />
 
+        <HomeAnnouncementsStrip items={announcements} />
+
         {/* Refined 1-row team summary bar */}
         <div className="bg-genz-surface border-genz-border-subtle flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border px-5 py-3 text-xs shadow-[0_1px_2px_rgba(33,22,41,0.03)] dark:shadow-none">
           <Link href="/projects" className="group transition-[color]">
@@ -90,6 +96,8 @@ export default async function HomePage() {
             className="bg-genz-border-subtle hidden h-4 w-px sm:inline-block"
             aria-hidden="true"
           />
+
+        <HomeAnnouncementsStrip items={announcements} />
           <Link href="/team" className="group transition-[color]">
             <span className="text-genz-dark-text group-hover:text-genz-accent text-sm font-bold tabular-nums">
               {data.totalTeamMembers}
@@ -100,6 +108,8 @@ export default async function HomePage() {
             className="bg-genz-border-subtle hidden h-4 w-px sm:inline-block"
             aria-hidden="true"
           />
+
+        <HomeAnnouncementsStrip items={announcements} />
           <Link href="/journal?scope=team" className="group transition-[color]">
             <span className="text-genz-dark-text group-hover:text-genz-accent text-sm font-bold tabular-nums">
               {journalStats.teamTodaySubmitted}
@@ -110,6 +120,8 @@ export default async function HomePage() {
             className="bg-genz-border-subtle hidden h-4 w-px sm:inline-block"
             aria-hidden="true"
           />
+
+        <HomeAnnouncementsStrip items={announcements} />
           <Link href="/sessions" className="group transition-[color]">
             <span className="text-genz-dark-text group-hover:text-genz-accent text-sm font-bold tabular-nums">
               {rhythm.weeklyMeetingsCount}/{rhythm.weeklyMeetingTarget}
@@ -147,6 +159,8 @@ export default async function HomePage() {
                     todayIso={data.todayIso}
                     emptyText="No active tasks assigned."
                   />
+
+        <HomeAnnouncementsStrip items={announcements} />
                 </CardContent>
               </Card>
             ) : null}
@@ -171,6 +185,8 @@ export default async function HomePage() {
                   scrollable
                   showFilters={false}
                 />
+
+        <HomeAnnouncementsStrip items={announcements} />
               </CardContent>
             </Card>
           </div>
@@ -189,6 +205,8 @@ export default async function HomePage() {
                     emptyText="All clear."
                     allowStatusChange={false}
                   />
+
+        <HomeAnnouncementsStrip items={announcements} />
                 </CardContent>
               </Card>
             ) : null}
@@ -227,6 +245,8 @@ export default async function HomePage() {
                             className="bg-genz-cta dark:bg-genz-accent h-full rounded-full transition-[width] duration-300 ease-out"
                             style={{ width: `${pct}%` }}
                           />
+
+        <HomeAnnouncementsStrip items={announcements} />
                         </div>
                       </Link>
                     );
@@ -274,6 +294,8 @@ export default async function HomePage() {
                   emptyText="No deadlines in the next 14 days."
                   allowStatusChange={false}
                 />
+
+        <HomeAnnouncementsStrip items={announcements} />
               </CardContent>
             </Card>
 
@@ -342,6 +364,8 @@ export default async function HomePage() {
         }
       />
 
+      <HomeAnnouncementsStrip items={announcements} />
+
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-8">
           <InlineQuickLog projects={projects} tasks={taskOptions} todayIso={todayIso} />
@@ -364,6 +388,8 @@ export default async function HomePage() {
                 todayIso={data.todayIso}
                 emptyText="No active tasks assigned yet. Enjoy the clear queue!"
               />
+
+        <HomeAnnouncementsStrip items={announcements} />
             </CardContent>
           </Card>
 
@@ -387,6 +413,8 @@ export default async function HomePage() {
                 scrollable
                 showFilters={false}
               />
+
+        <HomeAnnouncementsStrip items={announcements} />
             </CardContent>
           </Card>
         </div>
@@ -431,6 +459,8 @@ export default async function HomePage() {
                 emptyText="No deadlines in the next 14 days."
                 allowStatusChange={false}
               />
+
+        <HomeAnnouncementsStrip items={announcements} />
             </CardContent>
           </Card>
 
@@ -464,6 +494,8 @@ export default async function HomePage() {
                           className="bg-genz-cta dark:bg-genz-accent h-full rounded-full transition-[width] duration-300 ease-out"
                           style={{ width: `${pct}%` }}
                         />
+
+        <HomeAnnouncementsStrip items={announcements} />
                       </div>
                     </Link>
                   );
@@ -484,6 +516,8 @@ export default async function HomePage() {
                   emptyText=""
                   allowStatusChange={false}
                 />
+
+        <HomeAnnouncementsStrip items={announcements} />
               </CardContent>
             </Card>
           ) : null}

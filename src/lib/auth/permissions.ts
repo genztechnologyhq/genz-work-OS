@@ -338,6 +338,10 @@ export function canManageMembers(actor: RoleActor | null | undefined): boolean {
   return isActive(actor) && actor.role === 'founder_admin';
 }
 
+export function canManageAnnouncements(actor: RoleActor | null | undefined): boolean {
+  return isActive(actor) && actor.role === 'founder_admin';
+}
+
 export function canViewAuditLogs(actor: RoleActor | null | undefined): boolean {
   return isActive(actor) && actor.role === 'founder_admin';
 }
