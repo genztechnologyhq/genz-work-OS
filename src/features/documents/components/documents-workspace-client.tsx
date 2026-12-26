@@ -310,7 +310,14 @@ export function DocumentsWorkspaceClient({
       fd.set('category', category);
       const res = await previewDocxAction(fd);
       if (res.ok) {
-        setPreviewPdfUrl(res.data.pdfDataUrl);
+        const binary = atob(res.data.pdfBase64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        const blob = new Blob([bytes], { type: 'application/pdf' });
+        if (previewPdfUrl?.startsWith('blob:')) URL.revokeObjectURL(previewPdfUrl);
+        setPreviewPdfUrl(URL.createObjectURL(blob));
       } else {
         toast.error(res.error.message);
       }

@@ -7,6 +7,7 @@ import { z } from 'zod';
 import {
   convertDocxToPdf,
   computeSha256,
+  extractDocxTextFallback,
   renderTextDocumentToPdf,
   resolveTemplatePlaceholders,
   stampSignaturesOnPdf,
@@ -931,7 +932,7 @@ export async function createOnboardingRuleAction(
 
 export async function previewDocxAction(
   formData: FormData,
-): Promise<ActionResult<{ pdfDataUrl: string }>> {
+): Promise<ActionResult<{ pdfBase64: string; previewText: string | null }>> {
   const ctx = await requireActiveMember();
   if (!canManageDocuments(ctx.membership)) {
     return fail('FORBIDDEN', 'Only Admins or HR/Product Managers can preview documents.');
@@ -948,8 +949,7 @@ export async function previewDocxAction(
   const rawBytes = new Uint8Array(await file.arrayBuffer());
   const detected = sniffDocumentMime(rawBytes);
   if (detected === 'pdf') {
-    const b64 = Buffer.from(rawBytes).toString('base64');
-    return ok({ pdfDataUrl: `data:application/pdf;base64,${b64}` });
+    return ok({ pdfBase64: Buffer.from(rawBytes).toString('base64'), previewText: null });
   }
   if (detected !== 'docx') {
     return fail('VALIDATION', 'Only valid PDF or DOCX files are supported.');
@@ -957,6 +957,7 @@ export async function previewDocxAction(
 
   const title = String(formData.get('title') ?? '').trim() || file.name.replace(/\.[^.]+$/, '');
   const category = (String(formData.get('category') ?? 'other') || 'other') as DocumentCategory;
+  const previewText = extractDocxTextFallback(rawBytes);
   const pdfBytes = await convertDocxToPdf({
     title,
     referenceNumber: 'PREVIEW',
@@ -965,6 +966,5 @@ export async function previewDocxAction(
     docxBytes: rawBytes,
   });
 
-  const b64 = Buffer.from(pdfBytes).toString('base64');
-  return ok({ pdfDataUrl: `data:application/pdf;base64,${b64}` });
+  return ok({ pdfBase64: Buffer.from(pdfBytes).toString('base64'), previewText });
 }

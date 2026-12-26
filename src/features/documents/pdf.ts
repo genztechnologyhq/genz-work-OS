@@ -151,7 +151,7 @@ export async function renderTextDocumentToPdf(params: {
  * Extracts readable text from a DOCX buffer (ZIP local-file entries -> word/document.xml)
  * when LibreOffice is unavailable, so DOCX uploads always produce a standardized PDF.
  */
-function extractDocxTextFallback(docxBytes: Uint8Array): string {
+export function extractDocxTextFallback(docxBytes: Uint8Array): string {
   const buf = Buffer.from(docxBytes);
   let offset = 0;
   while (offset + 30 <= buf.length) {
