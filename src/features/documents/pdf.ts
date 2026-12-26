@@ -238,9 +238,28 @@ export interface SignatureStampInput {
   method: string;
   typedName: string | null;
   initials: string | null;
+  filledDate?: string | null;
   signedAtIso: string;
   signatureImageBytes?: Uint8Array | null;
   signatureImageMime?: string | null;
+}
+
+function fitFontSize(
+  font: { widthOfTextAtSize: (text: string, size: number) => number },
+  text: string,
+  maxWidth: number,
+  maxSize: number,
+  minSize: number,
+): number {
+  let size = maxSize;
+  while (size > minSize && font.widthOfTextAtSize(text, size) > maxWidth) {
+    size -= 0.5;
+  }
+  return size;
+}
+
+function asciiSafe(text: string): string {
+  return text.replace(/[^\x20-\x7E]/g, ' ').trim();
 }
 
 export interface SignatureFieldPlacement {
@@ -295,27 +314,41 @@ export async function stampSignaturesOnPdf(params: {
         color: rgb(0.98, 0.99, 1),
       });
 
+      const displayName = asciiSafe(sig.typedName || sig.signerName) || 'Signer';
+      const displayDate = asciiSafe(sig.filledDate || sig.signedAtIso.slice(0, 10));
+      const fallbackInitials = displayName
+        .split(/\s+/)
+        .map((w) => w[0] ?? '')
+        .join('')
+        .slice(0, 4)
+        .toUpperCase();
+      const displayInitials = asciiSafe(sig.initials || fallbackInitials) || 'S';
+      const usableW = Math.max(boxW - 10, 16);
+
       if (field.fieldType === 'date') {
-        page.drawText(sig.signedAtIso.slice(0, 10), {
-          x: boxX + 6,
-          y: boxY + boxH / 2 - 4,
-          size: 9.5,
+        const size = fitFontSize(font, displayDate, usableW, 10.5, 6.5);
+        page.drawText(displayDate, {
+          x: boxX + 5,
+          y: boxY + (boxH - size) / 2 + 1,
+          size,
           font,
           color: rgb(0.1, 0.12, 0.18),
         });
       } else if (field.fieldType === 'initials') {
-        page.drawText(sig.initials || sig.signerName.slice(0, 2).toUpperCase(), {
-          x: boxX + 8,
-          y: boxY + boxH / 2 - 5,
-          size: 12,
+        const size = fitFontSize(italic, displayInitials, usableW, 12, 7.5);
+        page.drawText(displayInitials, {
+          x: boxX + 6,
+          y: boxY + (boxH - size) / 2 + 1,
+          size,
           font: italic,
           color: rgb(0.1, 0.2, 0.45),
         });
       } else if (field.fieldType === 'name') {
-        page.drawText(sig.signerName.replace(/[^\x20-\x7E]/g, ' '), {
-          x: boxX + 6,
-          y: boxY + boxH / 2 - 4,
-          size: 10,
+        const size = fitFontSize(bold, displayName, usableW, 11, 6.5);
+        page.drawText(displayName, {
+          x: boxX + 5,
+          y: boxY + (boxH - size) / 2 + 1,
+          size,
           font: bold,
           color: rgb(0.1, 0.12, 0.18),
         });
@@ -324,35 +357,55 @@ export async function stampSignaturesOnPdf(params: {
           sig.signatureImageMime === 'image/jpeg'
             ? await pdfDoc.embedJpg(sig.signatureImageBytes)
             : await pdfDoc.embedPng(sig.signatureImageBytes);
+        const showCaption = boxH >= 28;
+        const captionReserve = showCaption ? 10 : 2;
+        const availW = Math.max(boxW - 8, 16);
+        const availH = Math.max(boxH - captionReserve - 4, 10);
+        const scale = Math.min(availW / img.width, availH / img.height);
+        const drawW = img.width * scale;
+        const drawH = img.height * scale;
         page.drawImage(img, {
-          x: boxX + 4,
-          y: boxY + 12,
-          width: Math.max(boxW - 8, 20),
-          height: Math.max(boxH - 16, 14),
+          x: boxX + (boxW - drawW) / 2,
+          y: boxY + captionReserve + (availH - drawH) / 2 + 1,
+          width: drawW,
+          height: drawH,
         });
-        page.drawText(`${sig.signerName} · ${sig.signedAtIso.slice(0, 10)}`.replace(/[^\x20-\x7E]/g, ' '), {
-          x: boxX + 4,
-          y: boxY + 3,
-          size: 6.5,
-          font,
-          color: rgb(0.4, 0.42, 0.48),
-        });
+        if (showCaption) {
+          const cap = `${displayName} · ${displayDate}`.replace(/[^\x20-\x7E]/g, ' ');
+          const capSize = fitFontSize(font, cap, usableW, 6.5, 5);
+          page.drawText(cap, {
+            x: boxX + 5,
+            y: boxY + 3,
+            size: capSize,
+            font,
+            color: rgb(0.4, 0.42, 0.48),
+          });
+        }
       } else {
-        const label = (sig.typedName || sig.signerName).replace(/[^\x20-\x7E]/g, ' ');
-        page.drawText(label, {
-          x: boxX + 8,
-          y: boxY + boxH / 2,
-          size: 13,
+        const showCaption = boxH >= 32;
+        const maxSigSize = Math.min(14, Math.max(9, boxH * 0.4));
+        const sigSize = fitFontSize(italic, displayName, usableW, maxSigSize, 7);
+        const textY = showCaption
+          ? boxY + 12 + (boxH - 12 - sigSize) / 2
+          : boxY + (boxH - sigSize) / 2 + 1;
+        page.drawText(displayName, {
+          x: boxX + 6,
+          y: textY,
+          size: sigSize,
           font: italic,
           color: rgb(0.08, 0.18, 0.42),
         });
-        page.drawText(`${sig.signatoryRole} · ${sig.signedAtIso.slice(0, 10)}`, {
-          x: boxX + 8,
-          y: boxY + 4,
-          size: 6.5,
-          font,
-          color: rgb(0.4, 0.42, 0.48),
-        });
+        if (showCaption) {
+          const cap = `Signed · ${displayDate}`;
+          const capSize = fitFontSize(font, cap, usableW, 6.5, 5);
+          page.drawText(cap, {
+            x: boxX + 6,
+            y: boxY + 3,
+            size: capSize,
+            font,
+            color: rgb(0.4, 0.42, 0.48),
+          });
+        }
       }
     }
   }
@@ -387,29 +440,38 @@ export async function stampSignaturesOnPdf(params: {
         borderWidth: 0.75,
         color: rgb(0.98, 0.99, 1),
       });
+      const certDisplayName = asciiSafe(sig.typedName || sig.signerName) || 'Signer';
+      const certDisplayDate = asciiSafe(sig.filledDate || sig.signedAtIso.slice(0, 10));
       if (sig.signatureImageBytes && sig.signatureImageMime) {
         const img =
           sig.signatureImageMime === 'image/jpeg'
             ? await pdfDoc.embedJpg(sig.signatureImageBytes)
             : await pdfDoc.embedPng(sig.signatureImageBytes);
-        certPage.drawImage(img, { x: 64, y: y - 46, width: 140, height: 42 });
+        const scale = Math.min(140 / img.width, 42 / img.height);
+        certPage.drawImage(img, {
+          x: 64,
+          y: y - 46 + (42 - img.height * scale) / 2,
+          width: img.width * scale,
+          height: img.height * scale,
+        });
       } else {
-        certPage.drawText((sig.typedName || sig.signerName).replace(/[^\x20-\x7E]/g, ' '), {
+        const sigSize = fitFontSize(italic, certDisplayName, 155, 14, 8);
+        certPage.drawText(certDisplayName, {
           x: 64,
           y: y - 30,
-          size: 14,
+          size: sigSize,
           font: italic,
           color: rgb(0.08, 0.18, 0.42),
         });
       }
       certPage.drawText(
-        `Signer: ${sig.signerName} (${sig.signatoryRole})`.replace(/[^\x20-\x7E]/g, ' '),
+        `Signer: ${certDisplayName} (${sig.signatoryRole})`.replace(/[^\x20-\x7E]/g, ' '),
         { x: 230, y: y - 20, size: 9.5, font: bold, color: rgb(0.12, 0.14, 0.18) },
       );
-      certPage.drawText(`Method: ${sig.method} · Signed: ${sig.signedAtIso}`, {
+      certPage.drawText(`Method: ${sig.method} · Date: ${certDisplayDate} (${sig.signedAtIso})`, {
         x: 230,
         y: y - 36,
-        size: 8.5,
+        size: 7.5,
         font,
         color: rgb(0.35, 0.37, 0.42),
       });

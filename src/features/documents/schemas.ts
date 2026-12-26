@@ -79,8 +79,15 @@ export type SignatureMethod = (typeof SIGNATURE_METHODS)[number];
 export const SIGNATURE_FIELD_TYPES = ['signature', 'initials', 'date', 'name'] as const;
 export type SignatureFieldType = (typeof SIGNATURE_FIELD_TYPES)[number];
 
+export const SIGNATURE_FIELD_TYPE_LABELS: Record<SignatureFieldType, string> = {
+  signature: 'Signature',
+  name: 'Full Name',
+  date: 'Date',
+  initials: 'Initials',
+};
+
 export const DEFAULT_CONSENT_TEXT =
-  'I agree that my electronic signature and initials are the legally binding equivalent of my handwritten signature on this document.';
+  'I agree that my electronic signature (typed name, drawn signature, or uploaded image) and initials are the legally binding equivalent of my handwritten signature on this document.';
 
 export const TEMPLATE_PLACEHOLDERS = [
   '{{employee_name}}',
@@ -156,6 +163,12 @@ export const signDocumentSchema = z.object({
   signatureDataUrl: z.string().max(1_500_000).optional().nullable(),
   typedName: z.string().trim().max(120).optional().nullable(),
   initials: z.string().trim().max(12).optional().nullable(),
+  filledDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD date format.')
+    .optional()
+    .nullable(),
   consentAccepted: z.literal(true),
   consentText: z.string().trim().min(10).max(500).default(DEFAULT_CONSENT_TEXT),
 });

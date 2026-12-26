@@ -29,6 +29,7 @@ export default async function DocumentDetailPage({
     <DocumentDetailClient
       detail={detail}
       currentUserName={ctx.profile.display_name?.trim() || ctx.profile.full_name}
+      todayIso={new Date().toISOString().slice(0, 10)}
       canManage={canManageDocuments(ctx.membership)}
       canDelete={canDeleteDocuments(ctx.membership)}
       canApprove={canApproveDocuments(ctx.membership)}

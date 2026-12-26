@@ -1,52 +1,91 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Check, Eraser, PenTool, Type, Upload } from 'lucide-react';
+import { Calendar, Check, Eraser, PenTool, Type, Upload, UserCheck } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { DEFAULT_CONSENT_TEXT, type SignatureMethod } from '@/features/documents/schemas';
+import {
+  DEFAULT_CONSENT_TEXT,
+  SIGNATURE_FIELD_TYPE_LABELS,
+  type SignatureFieldType,
+  type SignatureMethod,
+} from '@/features/documents/schemas';
+
+export interface LiveSignatureValues {
+  method: SignatureMethod;
+  typedName: string;
+  initials: string;
+  filledDate: string;
+  signatureDataUrl: string | null;
+}
 
 interface SignaturePadProps {
   defaultName: string;
+  defaultDate?: string;
   requiresAcknowledgment?: boolean;
   pending?: boolean;
+  assignedFields?: Array<{
+    fieldType: string;
+    label?: string | null;
+    pageNumber: number;
+  }>;
+  onLiveChange?: (values: LiveSignatureValues) => void;
   onSubmit: (payload: {
     method: SignatureMethod;
     signatureDataUrl?: string | null;
     typedName?: string | null;
     initials?: string | null;
+    filledDate?: string | null;
     consentAccepted: true;
     consentText: string;
   }) => void;
 }
 
+function deriveInitials(name: string): string {
+  return name
+    .split(/\s+/)
+    .map((w) => w[0] ?? '')
+    .join('')
+    .slice(0, 4)
+    .toUpperCase();
+}
+
 export function SignaturePad({
   defaultName,
+  defaultDate = '',
   requiresAcknowledgment = false,
   pending = false,
+  assignedFields = [],
+  onLiveChange,
   onSubmit,
 }: SignaturePadProps) {
   const [method, setMethod] = useState<SignatureMethod>(
-    requiresAcknowledgment ? 'acknowledged' : 'drawn',
+    requiresAcknowledgment ? 'acknowledged' : 'typed',
   );
   const [typedName, setTypedName] = useState(defaultName);
-  const [initials, setInitials] = useState(
-    defaultName
-      .split(/\s+/)
-      .map((w) => w[0] ?? '')
-      .join('')
-      .slice(0, 4)
-      .toUpperCase(),
-  );
+  const [initials, setInitials] = useState(() => deriveInitials(defaultName));
+  const [filledDate, setFilledDate] = useState(defaultDate);
   const [consent, setConsent] = useState(false);
   const [hasDrawn, setHasDrawn] = useState(false);
+  const [drawnDataUrl, setDrawnDataUrl] = useState<string | null>(null);
   const [uploadedDataUrl, setUploadedDataUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
+
+  useEffect(() => {
+    onLiveChange?.({
+      method,
+      typedName,
+      initials,
+      filledDate,
+      signatureDataUrl:
+        method === 'drawn' ? drawnDataUrl : method === 'uploaded' ? uploadedDataUrl : null,
+    });
+  }, [method, typedName, initials, filledDate, drawnDataUrl, uploadedDataUrl, onLiveChange]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -89,6 +128,9 @@ export function SignaturePad({
   }
 
   function handlePointerUp() {
+    if (drawingRef.current && canvasRef.current) {
+      setDrawnDataUrl(canvasRef.current.toDataURL('image/png'));
+    }
     drawingRef.current = false;
   }
 
@@ -98,6 +140,7 @@ export function SignaturePad({
     if (!canvas || !ctx) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     setHasDrawn(false);
+    setDrawnDataUrl(null);
   }
 
   function handleUploadImage(e: React.ChangeEvent<HTMLInputElement>) {
@@ -124,16 +167,25 @@ export function SignaturePad({
       return;
     }
 
+    const cleanName = typedName.trim();
+    if (cleanName.length < 2) {
+      setError('Please enter your full name.');
+      return;
+    }
+
+    const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(filledDate) ? filledDate : null;
+
     if (method === 'drawn') {
       if (!hasDrawn || !canvasRef.current) {
-        setError('Please draw your signature in the pad.');
+        setError('Please draw your signature in the pad, or switch to "Type Name".');
         return;
       }
       onSubmit({
         method: 'drawn',
         signatureDataUrl: canvasRef.current.toDataURL('image/png'),
-        typedName: typedName.trim() || defaultName,
+        typedName: cleanName,
         initials: initials.trim() || null,
+        filledDate: cleanDate,
         consentAccepted: true,
         consentText: DEFAULT_CONSENT_TEXT,
       });
@@ -141,14 +193,11 @@ export function SignaturePad({
     }
 
     if (method === 'typed') {
-      if (typedName.trim().length < 2) {
-        setError('Please enter your legal name.');
-        return;
-      }
       onSubmit({
         method: 'typed',
-        typedName: typedName.trim(),
+        typedName: cleanName,
         initials: initials.trim() || null,
+        filledDate: cleanDate,
         consentAccepted: true,
         consentText: DEFAULT_CONSENT_TEXT,
       });
@@ -163,8 +212,9 @@ export function SignaturePad({
       onSubmit({
         method: 'uploaded',
         signatureDataUrl: uploadedDataUrl,
-        typedName: typedName.trim() || defaultName,
+        typedName: cleanName,
         initials: initials.trim() || null,
+        filledDate: cleanDate,
         consentAccepted: true,
         consentText: DEFAULT_CONSENT_TEXT,
       });
@@ -173,8 +223,9 @@ export function SignaturePad({
 
     onSubmit({
       method: 'acknowledged',
-      typedName: typedName.trim() || defaultName,
+      typedName: cleanName,
       initials: initials.trim() || null,
+      filledDate: cleanDate,
       consentAccepted: true,
       consentText: DEFAULT_CONSENT_TEXT,
     });
@@ -188,16 +239,26 @@ export function SignaturePad({
         </div>
       ) : null}
 
+      {assignedFields.length > 0 ? (
+        <div className="rounded-lg border bg-muted/20 px-3 py-2 text-xs">
+          <div className="mb-1 font-medium text-muted-foreground">
+            Fields to be filled on this document:
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {assignedFields.map((f, idx) => (
+              <span
+                key={idx}
+                className="rounded-full border bg-background px-2 py-0.5 text-[11px] font-medium"
+              >
+                {f.label || SIGNATURE_FIELD_TYPE_LABELS[f.fieldType as SignatureFieldType] || f.fieldType}{' '}
+                (P{f.pageNumber})
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant={method === 'drawn' ? 'default' : 'outline'}
-          onClick={() => setMethod('drawn')}
-        >
-          <PenTool className="size-3.5" />
-          Draw
-        </Button>
         <Button
           type="button"
           size="sm"
@@ -205,7 +266,16 @@ export function SignaturePad({
           onClick={() => setMethod('typed')}
         >
           <Type className="size-3.5" />
-          Type Name
+          Type Name (as Signature)
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant={method === 'drawn' ? 'default' : 'outline'}
+          onClick={() => setMethod('drawn')}
+        >
+          <PenTool className="size-3.5" />
+          Draw Signature
         </Button>
         <Button
           type="button"
@@ -228,6 +298,58 @@ export function SignaturePad({
           </Button>
         ) : null}
       </div>
+
+      {/* Always-visible signer details stamped into Full Name, Date, and Initials boxes */}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="space-y-1 sm:col-span-2">
+          <Label htmlFor="sig-full-name" className="flex items-center gap-1.5 text-xs">
+            <UserCheck className="size-3.5 text-muted-foreground" />
+            Full Name {method === 'typed' ? '(acts as your signature)' : '(for Full Name boxes)'}
+          </Label>
+          <Input
+            id="sig-full-name"
+            value={typedName}
+            onChange={(e) => setTypedName(e.target.value)}
+            placeholder="Enter your full legal name"
+            required
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="sig-filled-date" className="flex items-center gap-1.5 text-xs">
+            <Calendar className="size-3.5 text-muted-foreground" />
+            Date
+          </Label>
+          <Input
+            id="sig-filled-date"
+            type="date"
+            value={filledDate}
+            onChange={(e) => setFilledDate(e.target.value)}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="sig-initials" className="text-xs">
+            Initials (optional)
+          </Label>
+          <Input
+            id="sig-initials"
+            value={initials}
+            onChange={(e) => setInitials(e.target.value)}
+            maxLength={12}
+            placeholder="e.g., AB"
+          />
+        </div>
+      </div>
+
+      {method === 'typed' ? (
+        <div className="space-y-1.5">
+          <div className="text-xs text-muted-foreground">
+            Signature preview — your typed name will be stamped onto Signature and Full Name fields:
+          </div>
+          <div className="rounded-lg border bg-white px-5 py-4 font-serif text-2xl italic text-slate-900 shadow-xs">
+            {typedName.trim() || 'Your Name'}
+          </div>
+        </div>
+      ) : null}
 
       {method === 'drawn' ? (
         <div className="space-y-2">
@@ -253,21 +375,6 @@ export function SignaturePad({
         </div>
       ) : null}
 
-      {method === 'typed' ? (
-        <div className="space-y-2">
-          <Label htmlFor="typed-sig-name">Legal Full Name</Label>
-          <Input
-            id="typed-sig-name"
-            value={typedName}
-            onChange={(e) => setTypedName(e.target.value)}
-            placeholder="Enter your full legal name"
-          />
-          <div className="rounded-lg border bg-muted/30 px-4 py-3 text-xl italic text-primary">
-            {typedName || 'Signature preview'}
-          </div>
-        </div>
-      ) : null}
-
       {method === 'uploaded' ? (
         <div className="space-y-2">
           <Label htmlFor="upload-sig-file">Signature Image (PNG or JPEG)</Label>
@@ -286,20 +393,6 @@ export function SignaturePad({
           ) : null}
         </div>
       ) : null}
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1">
-          <Label htmlFor="sig-initials" className="text-xs">
-            Initials (optional)
-          </Label>
-          <Input
-            id="sig-initials"
-            value={initials}
-            onChange={(e) => setInitials(e.target.value)}
-            maxLength={12}
-          />
-        </div>
-      </div>
 
       <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border bg-muted/20 p-3 text-xs leading-relaxed">
         <input

@@ -568,6 +568,9 @@ export async function signDocumentAction(
   if (!parsed.success) {
     return fail('VALIDATION', 'Electronic signature and consent are required.');
   }
+  if (parsed.data.method === 'typed' && (parsed.data.typedName ?? '').trim().length < 2) {
+    return fail('VALIDATION', 'Please enter your full name to sign this agreement.');
+  }
 
   const supabase = await createServerSupabaseClient();
   const { data: doc } = await supabase
@@ -625,6 +628,9 @@ export async function signDocumentAction(
   }
 
   const nowIso = new Date().toISOString();
+  const resolvedTypedName = parsed.data.typedName?.trim() || ctx.profile.full_name;
+  const resolvedFilledDate = parsed.data.filledDate?.trim() || nowIso.slice(0, 10);
+
   const { error: insertSigErr } = await supabase.from('document_signatures').insert({
     org_id: ctx.organization.id,
     document_id: doc.id,
@@ -633,8 +639,8 @@ export async function signDocumentAction(
     document_version: doc.current_version,
     method: parsed.data.method,
     signature_image_path: sigImagePath,
-    typed_name: parsed.data.typedName || ctx.profile.full_name,
-    initials: parsed.data.initials || null,
+    typed_name: resolvedTypedName,
+    initials: parsed.data.initials?.trim() || null,
     consent_accepted: true,
     consent_text: parsed.data.consentText,
     document_sha256: latestVersion?.sha256_hash ?? 'unhashed',
@@ -642,19 +648,27 @@ export async function signDocumentAction(
 
   if (insertSigErr) return mapPostgresError(insertSigErr);
 
-  await supabase
+  const { error: updSigErr } = await supabase
     .from('document_signatories')
     .update({ status: 'signed', signed_at: nowIso })
     .eq('id', mySig.id);
+  if (updSigErr) return mapPostgresError(updSigErr);
 
-  await supabase.from('document_activities').insert({
+  const { error: actSigErr } = await supabase.from('document_activities').insert({
     org_id: ctx.organization.id,
     document_id: doc.id,
     actor_id: ctx.userId,
     action: 'document_signed',
     document_version: doc.current_version,
-    metadata: { method: parsed.data.method, signatory_role: mySig.signatory_role },
+    metadata: {
+      method: parsed.data.method,
+      signatory_role: mySig.signatory_role,
+      signatory_id: mySig.id,
+      typed_name: resolvedTypedName,
+      filled_date: resolvedFilledDate,
+    },
   });
+  if (actSigErr) return mapPostgresError(actSigErr);
 
   // Check if all required signatories have now signed/approved
   const remaining = (allSigs ?? []).filter(
@@ -667,24 +681,43 @@ export async function signDocumentAction(
       .download(latestVersion.file_path);
 
     if (baseBlob) {
-      const [{ data: sigRecords }, { data: fields }, { data: profiles }] = await Promise.all([
-        supabase
-          .from('document_signatures')
-          .select('*')
-          .eq('document_id', doc.id)
-          .order('signed_at', { ascending: true }),
-        supabase.from('document_signature_fields').select('*').eq('document_id', doc.id),
-        supabase
-          .from('profiles')
-          .select('id, full_name')
-          .in(
-            'id',
-            (allSigs ?? []).map((s) => s.user_id),
-          ),
-      ]);
+      const [{ data: sigRecords }, { data: fields }, { data: profiles }, { data: signActivities }] =
+        await Promise.all([
+          supabase
+            .from('document_signatures')
+            .select('*')
+            .eq('document_id', doc.id)
+            .order('signed_at', { ascending: true }),
+          supabase.from('document_signature_fields').select('*').eq('document_id', doc.id),
+          supabase
+            .from('profiles')
+            .select('id, full_name')
+            .in(
+              'id',
+              (allSigs ?? []).map((s) => s.user_id),
+            ),
+          supabase
+            .from('document_activities')
+            .select('actor_id, metadata')
+            .eq('document_id', doc.id)
+            .eq('action', 'document_signed'),
+        ]);
 
       const pMap = new Map((profiles ?? []).map((p) => [p.id, p.full_name]));
       const sigRoleMap = new Map((allSigs ?? []).map((s) => [s.id, s.signatory_role]));
+      const filledDateBySignatory = new Map<string, string>();
+      const filledDateByActor = new Map<string, string>();
+      for (const act of signActivities ?? []) {
+        const meta = (act.metadata ?? {}) as Record<string, unknown>;
+        const fd = typeof meta.filled_date === 'string' ? meta.filled_date : null;
+        if (!fd) continue;
+        if (typeof meta.signatory_id === 'string') {
+          filledDateBySignatory.set(meta.signatory_id, fd);
+        }
+        if (act.actor_id) {
+          filledDateByActor.set(act.actor_id, fd);
+        }
+      }
 
       const stampInputs = await Promise.all(
         (sigRecords ?? []).map(async (rec) => {
@@ -701,12 +734,17 @@ export async function signDocumentAction(
                 : 'image/png';
             }
           }
+          const filledDate =
+            filledDateBySignatory.get(rec.signatory_id) ??
+            filledDateByActor.get(rec.user_id) ??
+            (rec.signatory_id === mySig.id ? resolvedFilledDate : rec.signed_at.slice(0, 10));
           return {
             signerName: pMap.get(rec.user_id) ?? 'Signer',
             signatoryRole: sigRoleMap.get(rec.signatory_id) ?? 'employee',
             method: rec.method,
             typedName: rec.typed_name,
             initials: rec.initials,
+            filledDate,
             signedAtIso: rec.signed_at,
             signatureImageBytes,
             signatureImageMime,
@@ -732,11 +770,12 @@ export async function signDocumentAction(
       });
 
       const completedPath = `${ctx.organization.id}/${doc.id}/executed-v${doc.current_version}.pdf`;
-      await supabase.storage
+      const { error: compUpErr } = await supabase.storage
         .from('documents-vault')
         .upload(completedPath, pdfBytes, { contentType: PDF_MIME, upsert: true });
+      if (compUpErr) return fail('INTERNAL', `Final PDF upload failed: ${compUpErr.message}`);
 
-      await supabase
+      const { error: compDocErr } = await supabase
         .from('documents')
         .update({
           status: 'completed',
@@ -745,6 +784,7 @@ export async function signDocumentAction(
           completed_sha256: sha256,
         })
         .eq('id', doc.id);
+      if (compDocErr) return mapPostgresError(compDocErr);
 
       await supabase.from('document_activities').insert({
         org_id: ctx.organization.id,

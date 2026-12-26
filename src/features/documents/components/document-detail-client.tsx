@@ -32,13 +32,18 @@ import {
   sendDocumentReminderAction,
   signDocumentAction,
 } from '@/features/documents/actions';
-import { SignaturePad } from '@/features/documents/components/signature-pad';
+import {
+  SignaturePad,
+  type LiveSignatureValues,
+} from '@/features/documents/components/signature-pad';
 import {
   DOCUMENT_CATEGORY_LABELS,
   DOCUMENT_STATUS_LABELS,
+  SIGNATURE_FIELD_TYPE_LABELS,
   SIGNATORY_ROLE_LABELS,
   type DocumentCategory,
   type DocumentStatus,
+  type SignatureFieldType,
   type SignatoryRole,
 } from '@/features/documents/schemas';
 
@@ -78,6 +83,22 @@ interface DocumentDetailClientProps {
       status: string;
       signed_at: string | null;
     }>;
+    fields: Array<{
+      id: string;
+      signatory_role: string;
+      field_type: string;
+      page_number: number;
+      x_pct: number;
+      y_pct: number;
+      width_pct: number;
+      height_pct: number;
+      label: string | null;
+    }>;
+    mySignatory: {
+      id: string;
+      signatory_role: string;
+      status: string;
+    } | null;
     comments: Array<{
       id: string;
       authorName: string;
@@ -96,6 +117,7 @@ interface DocumentDetailClientProps {
     canISignNow: boolean;
   };
   currentUserName: string;
+  todayIso: string;
   canManage: boolean;
   canDelete: boolean;
   canApprove: boolean;
@@ -104,6 +126,7 @@ interface DocumentDetailClientProps {
 export function DocumentDetailClient({
   detail,
   currentUserName,
+  todayIso,
   canManage,
   canDelete,
   canApprove,
@@ -116,8 +139,44 @@ export function DocumentDetailClient({
   const [isInternalNote, setIsInternalNote] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [confirmAction, setConfirmAction] = useState<'cancel' | 'archive' | 'delete' | null>(null);
+  const [previewMode, setPreviewMode] = useState<'overlay' | 'scroll'>('overlay');
+  const [previewPage, setPreviewPage] = useState(1);
+  const [liveSig, setLiveSig] = useState<LiveSignatureValues>({
+    method: detail.document.requires_acknowledgment ? 'acknowledged' : 'typed',
+    typedName: currentUserName,
+    initials: currentUserName
+      .split(/\s+/)
+      .map((w) => w[0] ?? '')
+      .join('')
+      .slice(0, 4)
+      .toUpperCase(),
+    filledDate: todayIso,
+    signatureDataUrl: null,
+  });
 
   const doc = detail.document;
+  const myFields = detail.mySignatory
+    ? detail.fields.filter((f) => f.signatory_role === detail.mySignatory?.signatory_role)
+    : [];
+  const fieldPages = Array.from(new Set(myFields.map((f) => f.page_number))).sort((a, b) => a - b);
+  const showOverlay = Boolean(detail.canISignNow && myFields.length > 0 && !detail.completedPdfUrl);
+  const visibleOverlayFields = myFields.filter((f) => f.page_number === previewPage);
+
+  function focusFieldInput(fieldType: string) {
+    const targetId =
+      fieldType === 'date'
+        ? 'sig-filled-date'
+        : fieldType === 'initials'
+          ? 'sig-initials'
+          : 'sig-full-name';
+    const el = document.getElementById(targetId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.focus();
+    } else {
+      document.getElementById('sign-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
 
   useEffect(() => {
     void markDocumentViewedAction(doc.id);
@@ -330,16 +389,135 @@ export function DocumentDetailClient({
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-8">
           <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
               <CardTitle className="text-base">Document Preview</CardTitle>
+              {showOverlay && activePdfUrl ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {fieldPages.length > 1 ? (
+                    <div className="flex items-center gap-1 pr-2 text-xs">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2 text-xs"
+                        disabled={previewPage <= 1}
+                        onClick={() => setPreviewPage((p) => Math.max(1, p - 1))}
+                      >
+                        Prev
+                      </Button>
+                      <span className="px-1 font-medium">Page {previewPage}</span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => setPreviewPage((p) => p + 1)}
+                      >
+                        Next
+                      </Button>
+                    </div>
+                  ) : null}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={previewMode === 'overlay' ? 'default' : 'outline'}
+                    className="h-7 text-xs"
+                    onClick={() => setPreviewMode('overlay')}
+                  >
+                    Preview Your Fields
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={previewMode === 'scroll' ? 'default' : 'outline'}
+                    className="h-7 text-xs"
+                    onClick={() => setPreviewMode('scroll')}
+                  >
+                    Scroll / Read PDF
+                  </Button>
+                </div>
+              ) : null}
             </CardHeader>
             <CardContent>
               {activePdfUrl ? (
-                <iframe
-                  src={activePdfUrl}
-                  title={doc.title}
-                  className="h-[620px] w-full rounded-lg border bg-white"
-                />
+                showOverlay && previewMode === 'overlay' ? (
+                  <div className="space-y-2">
+                    <p className="text-xs text-muted-foreground">
+                      Click any highlighted field on the page to jump to its input below, or switch to &ldquo;Scroll / Read PDF&rdquo; to read the full document.
+                    </p>
+                    <div className="relative mx-auto aspect-[1/1.41] max-h-[720px] w-full max-w-[540px] overflow-hidden rounded-lg border bg-white shadow-sm">
+                      <iframe
+                        key={`${activePdfUrl}-${previewPage}`}
+                        src={`${activePdfUrl}#page=${previewPage}&toolbar=0&navpanes=0&view=Fit`}
+                        title={doc.title}
+                        className="pointer-events-none h-full w-full border-0"
+                      />
+                      {visibleOverlayFields.map((f) => {
+                        const fieldValue =
+                          f.field_type === 'date'
+                            ? liveSig.filledDate || 'YYYY-MM-DD'
+                            : f.field_type === 'initials'
+                              ? liveSig.initials || 'Initials'
+                              : f.field_type === 'name'
+                                ? liveSig.typedName || currentUserName
+                                : liveSig.typedName || currentUserName;
+                        const boxColor =
+                          f.field_type === 'name'
+                            ? 'border-sky-600 bg-sky-50/90 text-sky-950'
+                            : f.field_type === 'date'
+                              ? 'border-emerald-600 bg-emerald-50/90 text-emerald-950'
+                              : f.field_type === 'initials'
+                                ? 'border-amber-600 bg-amber-50/90 text-amber-950'
+                                : 'border-primary bg-primary/10 text-slate-900';
+
+                        return (
+                          <button
+                            key={f.id}
+                            type="button"
+                            onClick={() => focusFieldInput(f.field_type)}
+                            style={{
+                              left: `${Number(f.x_pct)}%`,
+                              top: `${Number(f.y_pct)}%`,
+                              width: `${Number(f.width_pct)}%`,
+                              height: `${Number(f.height_pct)}%`,
+                            }}
+                            title={`Click to fill ${f.label || SIGNATURE_FIELD_TYPE_LABELS[f.field_type as SignatureFieldType] || f.field_type}`}
+                            className={`absolute flex cursor-pointer items-center justify-center overflow-hidden rounded border-2 px-1.5 text-center shadow-xs transition-opacity hover:opacity-100 ${boxColor}`}
+                          >
+                            {f.field_type === 'signature' && liveSig.signatureDataUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={liveSig.signatureDataUrl}
+                                alt="Signature preview"
+                                className="h-full w-full object-contain"
+                              />
+                            ) : (
+                              <span
+                                className={`truncate text-xs ${
+                                  f.field_type === 'signature'
+                                    ? 'font-serif italic text-sm'
+                                    : f.field_type === 'initials'
+                                      ? 'italic font-medium'
+                                      : f.field_type === 'name'
+                                        ? 'font-semibold'
+                                        : 'font-medium'
+                                }`}
+                              >
+                                {fieldValue}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  <iframe
+                    src={activePdfUrl}
+                    title={doc.title}
+                    className="h-[620px] w-full rounded-lg border bg-white"
+                  />
+                )
               ) : detail.latestVersion?.rendered_body ? (
                 <div className="prose prose-sm max-w-none whitespace-pre-wrap rounded-lg border bg-muted/20 p-5">
                   {detail.latestVersion.rendered_body}
@@ -356,15 +534,22 @@ export function DocumentDetailClient({
           </Card>
 
           {detail.canISignNow ? (
-            <Card className="border-primary/40">
+            <Card id="sign-card" className="border-primary/40">
               <CardHeader>
-                <CardTitle className="text-base">Your Electronic Signature</CardTitle>
+                <CardTitle className="text-base">Sign &amp; Fill Agreement</CardTitle>
               </CardHeader>
               <CardContent>
                 <SignaturePad
                   defaultName={currentUserName}
+                  defaultDate={todayIso}
                   requiresAcknowledgment={doc.requires_acknowledgment}
                   pending={isPending}
+                  assignedFields={myFields.map((f) => ({
+                    fieldType: f.field_type,
+                    label: f.label,
+                    pageNumber: f.page_number,
+                  }))}
+                  onLiveChange={setLiveSig}
                   onSubmit={handleSign}
                 />
               </CardContent>

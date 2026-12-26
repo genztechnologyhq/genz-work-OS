@@ -53,12 +53,15 @@ import {
   DOCUMENT_CATEGORY_LABELS,
   DOCUMENT_STATUS_LABELS,
   DOCUMENT_STATUSES,
+  SIGNATURE_FIELD_TYPE_LABELS,
+  SIGNATURE_FIELD_TYPES,
   SIGNATORY_ROLE_LABELS,
   SIGNATORY_ROLES,
   TEMPLATE_PLACEHOLDERS,
   type DocumentCategory,
   type DocumentStatus,
   type SignatureFieldInput,
+  type SignatureFieldType,
   type SignatoryRole,
 } from '@/features/documents/schemas';
 import { extractPlainTextFromTipTap, type TipTapNode } from '@/lib/tiptap';
@@ -168,11 +171,83 @@ export function DocumentsWorkspaceClient({
     },
   ]);
   const [activeFieldIdx, setActiveFieldIdx] = useState(0);
+  const [newFieldRole, setNewFieldRole] = useState<SignatoryRole>('employee');
+  const [previewPage, setPreviewPage] = useState(1);
   const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewMode, setPreviewMode] = useState<'place' | 'scroll'>('place');
   const dragBoxIdxRef = useRef<number | null>(null);
+  const resizeBoxRef = useRef<{
+    idx: number;
+    startX: number;
+    startY: number;
+    startW: number;
+    startH: number;
+  } | null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
+
+  function addField(fieldType: SignatureFieldType, roleOverride?: SignatoryRole) {
+    const role = roleOverride ?? newFieldRole;
+    const defaults: Record<
+      SignatureFieldType,
+      { widthPct: number; heightPct: number; yPct: number; label: string }
+    > = {
+      signature: {
+        widthPct: 34,
+        heightPct: 8,
+        yPct: 76,
+        label: `${SIGNATORY_ROLE_LABELS[role]} Signature`,
+      },
+      name: {
+        widthPct: 32,
+        heightPct: 5,
+        yPct: 68,
+        label: `${SIGNATORY_ROLE_LABELS[role]} Full Name`,
+      },
+      date: {
+        widthPct: 22,
+        heightPct: 5,
+        yPct: 86,
+        label: 'Date',
+      },
+      initials: {
+        widthPct: 16,
+        heightPct: 5,
+        yPct: 86,
+        label: 'Initials',
+      },
+    };
+    const preset = defaults[fieldType];
+    const nextIdx = fields.length;
+    setFields((prev) => [
+      ...prev,
+      {
+        signatoryRole: role,
+        fieldType,
+        pageNumber: previewPage,
+        xPct: role === 'company_rep' ? 54 : 10,
+        yPct: preset.yPct,
+        widthPct: preset.widthPct,
+        heightPct: preset.heightPct,
+        label: preset.label,
+      },
+    ]);
+    setActiveFieldIdx(nextIdx);
+  }
+
+  function resizeBoxToClientPoint(clientX: number, clientY: number) {
+    const drag = resizeBoxRef.current;
+    const canvas = canvasRef.current;
+    if (!drag || !canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const dxPct = ((clientX - drag.startX) / rect.width) * 100;
+    const dyPct = ((clientY - drag.startY) / rect.height) * 100;
+    const widthPct = Math.round(Math.min(Math.max(drag.startW + dxPct, 8), 80) * 10) / 10;
+    const heightPct = Math.round(Math.min(Math.max(drag.startH + dyPct, 3), 30) * 10) / 10;
+    setFields((prev) =>
+      prev.map((f, i) => (i === drag.idx ? { ...f, widthPct, heightPct } : f)),
+    );
+  }
 
   useEffect(() => {
     return () => {
@@ -285,12 +360,18 @@ export function DocumentsWorkspaceClient({
   }
 
   function handleCanvasClick(e: React.MouseEvent<HTMLDivElement>) {
-    if (fields.length === 0 || dragBoxIdxRef.current !== null) return;
+    if (fields.length === 0 || dragBoxIdxRef.current !== null || resizeBoxRef.current !== null) return;
+    const target = fields[activeFieldIdx];
+    if (!target || target.pageNumber !== previewPage) return;
     moveBoxToClientPoint(activeFieldIdx, e.clientX, e.clientY);
   }
 
   async function goToPlacementStep() {
     setStep(3);
+    setPreviewPage(1);
+    if (signatories[0]?.signatoryRole) {
+      setNewFieldRole(signatories[0].signatoryRole);
+    }
     if (prepMethod !== 'upload' || !uploadFile) {
       if (previewPdfUrl?.startsWith('blob:')) URL.revokeObjectURL(previewPdfUrl);
       setPreviewPdfUrl(null);
@@ -1150,206 +1231,244 @@ export function DocumentsWorkspaceClient({
               <div className="grid gap-4 lg:grid-cols-12">
                 {/* Left Sidebar: Field Palette */}
                 <div className="space-y-3 lg:col-span-4">
-                  <div className="rounded-xl border bg-muted/20 p-3 space-y-2.5">
-                    <div className="text-xs font-semibold">Add Signature / Info Fields</div>
+                  <div className="space-y-2.5 rounded-xl border bg-muted/20 p-3">
+                    <div className="text-xs font-semibold">Add Fillable Fields</div>
+                    <div className="space-y-1">
+                      <Label className="text-[11px] text-muted-foreground">
+                        Assign new field to:
+                      </Label>
+                      <select
+                        className="flex h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
+                        value={newFieldRole}
+                        onChange={(e) => setNewFieldRole(e.target.value as SignatoryRole)}
+                      >
+                        {SIGNATORY_ROLES.map((r) => (
+                          <option key={r} value={r}>
+                            {SIGNATORY_ROLE_LABELS[r]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                     <div className="grid grid-cols-2 gap-1.5">
                       <Button
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="justify-start text-xs"
-                        onClick={() => {
-                          const nextIdx = fields.length;
-                          setFields((prev) => [
-                            ...prev,
-                            {
-                              signatoryRole: 'employee',
-                              fieldType: 'signature',
-                              pageNumber: 1,
-                              xPct: 10,
-                              yPct: 76,
-                              widthPct: 34,
-                              heightPct: 8,
-                              label: 'Employee Signature',
-                            },
-                          ]);
-                          setActiveFieldIdx(nextIdx);
-                        }}
+                        className="justify-start border-sky-500/40 text-xs hover:bg-sky-500/10"
+                        onClick={() => addField('name')}
                       >
-                        + Employee Sign
+                        + Full Name
                       </Button>
                       <Button
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="justify-start text-xs"
-                        onClick={() => {
-                          const nextIdx = fields.length;
-                          setFields((prev) => [
-                            ...prev,
-                            {
-                              signatoryRole: 'company_rep',
-                              fieldType: 'signature',
-                              pageNumber: 1,
-                              xPct: 54,
-                              yPct: 76,
-                              widthPct: 34,
-                              heightPct: 8,
-                              label: 'Company Rep',
-                            },
-                          ]);
-                          setActiveFieldIdx(nextIdx);
-                        }}
+                        className="justify-start border-primary/40 text-xs hover:bg-primary/10"
+                        onClick={() => addField('signature')}
                       >
-                        + Company Rep
+                        + Signature
                       </Button>
                       <Button
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="justify-start text-xs"
-                        onClick={() => {
-                          const nextIdx = fields.length;
-                          setFields((prev) => [
-                            ...prev,
-                            {
-                              signatoryRole: 'employee',
-                              fieldType: 'date',
-                              pageNumber: 1,
-                              xPct: 10,
-                              yPct: 86,
-                              widthPct: 22,
-                              heightPct: 6,
-                              label: 'Date Signed',
-                            },
-                          ]);
-                          setActiveFieldIdx(nextIdx);
-                        }}
+                        className="justify-start border-emerald-500/40 text-xs hover:bg-emerald-500/10"
+                        onClick={() => addField('date')}
                       >
-                        + Date Signed
+                        + Date
                       </Button>
                       <Button
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="justify-start text-xs"
-                        onClick={() => {
-                          const nextIdx = fields.length;
-                          setFields((prev) => [
-                            ...prev,
-                            {
-                              signatoryRole: 'employee',
-                              fieldType: 'initials',
-                              pageNumber: 1,
-                              xPct: 36,
-                              yPct: 86,
-                              widthPct: 16,
-                              heightPct: 6,
-                              label: 'Initials',
-                            },
-                          ]);
-                          setActiveFieldIdx(nextIdx);
-                        }}
+                        className="justify-start border-amber-500/40 text-xs hover:bg-amber-500/10"
+                        onClick={() => addField('initials')}
                       >
                         + Initials
                       </Button>
                     </div>
+                    <p className="text-[11px] leading-snug text-muted-foreground">
+                      Tip: Click a box in the list, click anywhere on the page to place it, or drag its corner to resize. Signers can type their full name as their signature.
+                    </p>
                   </div>
 
                   <div className="space-y-2">
                     <div className="text-xs font-semibold">
-                      Placed Fields ({fields.length}) — click or drag on page
+                      Placed Fields ({fields.length}) — Page {previewPage}
                     </div>
                     {fields.length === 0 ? (
                       <p className="text-xs text-muted-foreground">
                         No fields placed. An Electronic Signature Certificate page will be appended automatically.
                       </p>
                     ) : (
-                      fields.map((f, idx) => (
-                        <div
-                          key={idx}
-                          className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-xs ${
-                            activeFieldIdx === idx ? 'border-primary bg-primary/10' : 'bg-background'
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => setActiveFieldIdx(idx)}
-                            className="flex-1 text-left font-medium"
-                          >
-                            {SIGNATORY_ROLE_LABELS[f.signatoryRole]} · {f.fieldType} (P{f.pageNumber})
-                          </button>
-                          <Input
-                            type="number"
-                            min={1}
-                            max={50}
-                            value={f.pageNumber}
-                            onChange={(e) =>
-                              setFields((prev) =>
-                                prev.map((row, i) =>
-                                  i === idx ? { ...row, pageNumber: Number(e.target.value) || 1 } : row,
-                                ),
-                              )
-                            }
-                            className="h-6 w-12 px-1.5 text-center text-xs"
-                            title="Page number"
-                          />
-                          <button
-                            type="button"
+                      <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+                        {fields.map((f, idx) => (
+                          <div
+                            key={idx}
                             onClick={() => {
-                              setFields((prev) => prev.filter((_, i) => i !== idx));
-                              setActiveFieldIdx(0);
+                              setActiveFieldIdx(idx);
+                              setPreviewPage(f.pageNumber);
                             }}
-                            title="Remove field"
-                            className="rounded p-1 text-muted-foreground hover:text-destructive"
+                            className={`space-y-1.5 rounded-lg border p-2 text-xs ${
+                              activeFieldIdx === idx
+                                ? 'border-primary bg-primary/10'
+                                : 'bg-background'
+                            }`}
                           >
-                            <Trash2 className="size-3.5" />
-                          </button>
-                        </div>
-                      ))
+                            <div className="flex items-center justify-between gap-1.5">
+                              <select
+                                className="h-6 flex-1 rounded border bg-background px-1 text-[11px]"
+                                value={f.signatoryRole}
+                                onClick={(e) => e.stopPropagation()}
+                                onChange={(e) =>
+                                  setFields((prev) =>
+                                    prev.map((row, i) =>
+                                      i === idx
+                                        ? { ...row, signatoryRole: e.target.value as SignatoryRole }
+                                        : row,
+                                    ),
+                                  )
+                                }
+                              >
+                                {SIGNATORY_ROLES.map((r) => (
+                                  <option key={r} value={r}>
+                                    {SIGNATORY_ROLE_LABELS[r]}
+                                  </option>
+                                ))}
+                              </select>
+                              <select
+                                className="h-6 rounded border bg-background px-1 text-[11px]"
+                                value={f.fieldType}
+                                onClick={(e) => e.stopPropagation()}
+                                onChange={(e) =>
+                                  setFields((prev) =>
+                                    prev.map((row, i) =>
+                                      i === idx
+                                        ? { ...row, fieldType: e.target.value as SignatureFieldType }
+                                        : row,
+                                    ),
+                                  )
+                                }
+                              >
+                                {SIGNATURE_FIELD_TYPES.map((ft) => (
+                                  <option key={ft} value={ft}>
+                                    {SIGNATURE_FIELD_TYPE_LABELS[ft]}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setFields((prev) => prev.filter((_, i) => i !== idx));
+                                  setActiveFieldIdx(0);
+                                }}
+                                title="Remove field"
+                                className="rounded p-1 text-muted-foreground hover:text-destructive"
+                              >
+                                <Trash2 className="size-3.5" />
+                              </button>
+                            </div>
+                            <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                              <span className="truncate">
+                                Page {f.pageNumber} · {Math.round(f.widthPct)}%×{Math.round(f.heightPct)}%
+                              </span>
+                              <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                                <span>P</span>
+                                <Input
+                                  type="number"
+                                  min={1}
+                                  max={200}
+                                  value={f.pageNumber}
+                                  onChange={(e) => {
+                                    const nextPage = Math.max(1, Number(e.target.value) || 1);
+                                    setFields((prev) =>
+                                      prev.map((row, i) =>
+                                        i === idx ? { ...row, pageNumber: nextPage } : row,
+                                      ),
+                                    );
+                                    setPreviewPage(nextPage);
+                                  }}
+                                  className="h-6 w-12 px-1 text-center text-[11px]"
+                                  title="Page number"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     )}
                   </div>
                 </div>
 
                 {/* Right Canvas: Real Document Review + Interactive Placement */}
                 <div className="space-y-2 lg:col-span-8">
-                  {prepMethod === 'upload' && previewPdfUrl ? (
-                    <div className="flex items-center justify-end gap-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs">
                       <Button
                         type="button"
                         size="sm"
-                        variant={previewMode === 'place' ? 'default' : 'outline'}
-                        className="h-7 text-xs"
-                        onClick={() => setPreviewMode('place')}
+                        variant="outline"
+                        className="h-7 px-2 text-xs"
+                        disabled={previewPage <= 1}
+                        onClick={() => setPreviewPage((p) => Math.max(1, p - 1))}
                       >
-                        Place Boxes
+                        Prev Page
                       </Button>
+                      <span className="px-1 font-medium">Page {previewPage}</span>
                       <Button
                         type="button"
                         size="sm"
-                        variant={previewMode === 'scroll' ? 'default' : 'outline'}
-                        className="h-7 text-xs"
-                        onClick={() => setPreviewMode('scroll')}
+                        variant="outline"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => setPreviewPage((p) => p + 1)}
                       >
-                        Scroll / Read Document
+                        Next Page
                       </Button>
                     </div>
-                  ) : null}
+                    {prepMethod === 'upload' && previewPdfUrl ? (
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={previewMode === 'place' ? 'default' : 'outline'}
+                          className="h-7 text-xs"
+                          onClick={() => setPreviewMode('place')}
+                        >
+                          Place Boxes
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={previewMode === 'scroll' ? 'default' : 'outline'}
+                          className="h-7 text-xs"
+                          onClick={() => setPreviewMode('scroll')}
+                        >
+                          Scroll / Read Document
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
                   <div
                     ref={canvasRef}
                     onClick={previewMode === 'place' ? handleCanvasClick : undefined}
                     onPointerMove={(e) => {
-                      if (previewMode === 'place' && dragBoxIdxRef.current !== null) {
+                      if (previewMode !== 'place') return;
+                      if (resizeBoxRef.current !== null) {
+                        resizeBoxToClientPoint(e.clientX, e.clientY);
+                      } else if (dragBoxIdxRef.current !== null) {
                         moveBoxToClientPoint(dragBoxIdxRef.current, e.clientX, e.clientY);
                       }
                     }}
                     onPointerUp={() => {
                       dragBoxIdxRef.current = null;
+                      resizeBoxRef.current = null;
                     }}
                     onPointerLeave={() => {
                       dragBoxIdxRef.current = null;
+                      resizeBoxRef.current = null;
                     }}
-                    className={`relative mx-auto aspect-[1/1.29] max-h-[68vh] w-full max-w-[540px] overflow-hidden rounded-xl border bg-white text-slate-900 shadow-sm ${
+                    className={`relative mx-auto aspect-[1/1.41] max-h-[68vh] w-full max-w-[520px] overflow-hidden rounded-xl border bg-white text-slate-900 shadow-sm ${
                       previewMode === 'place' ? 'cursor-crosshair' : 'cursor-default'
                     }`}
                   >
@@ -1360,7 +1479,8 @@ export function DocumentsWorkspaceClient({
                         </div>
                       ) : previewPdfUrl ? (
                         <iframe
-                          src={`${previewPdfUrl}#toolbar=0&navpanes=0&view=FitH`}
+                          key={`${previewPdfUrl}-${previewPage}`}
+                          src={`${previewPdfUrl}#page=${previewPage}&toolbar=0&navpanes=0&view=Fit`}
                           title="Document preview"
                           className={`h-full w-full border-0 ${
                             previewMode === 'place' ? 'pointer-events-none' : 'pointer-events-auto'
@@ -1387,31 +1507,58 @@ export function DocumentsWorkspaceClient({
                       </div>
                     )}
 
-                    {/* Interactive Draggable Signature Boxes */}
+                    {/* Interactive Draggable & Resizable Field Boxes (current page) */}
                     {previewMode === 'place' &&
-                      fields.map((f, idx) => (
-                      <div
-                        key={idx}
-                        onPointerDown={(e) => {
-                          e.stopPropagation();
-                          setActiveFieldIdx(idx);
-                          dragBoxIdxRef.current = idx;
-                        }}
-                        style={{
-                          left: `${f.xPct}%`,
-                          top: `${f.yPct}%`,
-                          width: `${f.widthPct}%`,
-                          height: `${f.heightPct}%`,
-                        }}
-                        className={`absolute flex cursor-grab items-center justify-center rounded-md border-2 px-2 text-center text-[11px] font-semibold shadow-sm select-none active:cursor-grabbing ${
-                          activeFieldIdx === idx
-                            ? 'border-primary bg-primary/20 text-primary ring-2 ring-primary/30'
-                            : 'border-slate-500 bg-white/90 text-slate-800'
-                        }`}
-                      >
-                        {SIGNATORY_ROLE_LABELS[f.signatoryRole]} · {f.fieldType}
-                      </div>
-                    ))}
+                      fields.map((f, idx) => {
+                        if (f.pageNumber !== previewPage) return null;
+                        const colorClass =
+                          f.fieldType === 'name'
+                            ? 'border-sky-600 bg-sky-500/15 text-sky-900'
+                            : f.fieldType === 'date'
+                              ? 'border-emerald-600 bg-emerald-500/15 text-emerald-900'
+                              : f.fieldType === 'initials'
+                                ? 'border-amber-600 bg-amber-500/15 text-amber-900'
+                                : 'border-primary bg-primary/15 text-primary';
+                        return (
+                          <div
+                            key={idx}
+                            onPointerDown={(e) => {
+                              e.stopPropagation();
+                              setActiveFieldIdx(idx);
+                              dragBoxIdxRef.current = idx;
+                            }}
+                            style={{
+                              left: `${f.xPct}%`,
+                              top: `${f.yPct}%`,
+                              width: `${f.widthPct}%`,
+                              height: `${f.heightPct}%`,
+                            }}
+                            className={`absolute flex cursor-grab items-center justify-center rounded-md border-2 px-1.5 text-center text-[10px] font-semibold shadow-sm select-none active:cursor-grabbing ${colorClass} ${
+                              activeFieldIdx === idx ? 'ring-2 ring-primary/40' : ''
+                            }`}
+                          >
+                            <span className="truncate">
+                              {SIGNATORY_ROLE_LABELS[f.signatoryRole]} ·{' '}
+                              {SIGNATURE_FIELD_TYPE_LABELS[f.fieldType]}
+                            </span>
+                            <span
+                              title="Drag to resize"
+                              onPointerDown={(e) => {
+                                e.stopPropagation();
+                                setActiveFieldIdx(idx);
+                                resizeBoxRef.current = {
+                                  idx,
+                                  startX: e.clientX,
+                                  startY: e.clientY,
+                                  startW: f.widthPct,
+                                  startH: f.heightPct,
+                                };
+                              }}
+                              className="absolute right-0 bottom-0 size-2.5 cursor-nwse-resize rounded-tl bg-slate-700/70"
+                            />
+                          </div>
+                        );
+                      })}
                   </div>
                 </div>
               </div>

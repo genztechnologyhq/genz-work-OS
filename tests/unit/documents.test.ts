@@ -95,7 +95,7 @@ describe('Documents & E-Signature Module', () => {
     expect(sha256).toMatch(/^[a-f0-9]{64}$/);
   });
 
-  it('validates document creation and signature consent schemas', () => {
+  it('validates document creation, typed signature, and filledDate schemas', () => {
     expect(
       createInternalDocumentSchema.safeParse({
         title: 'Employee NDA',
@@ -109,9 +109,99 @@ describe('Documents & E-Signature Module', () => {
         documentId: '11111111-1111-4111-8111-111111111111',
         method: 'typed',
         typedName: 'Abebe Bikila',
+        filledDate: '2026-12-26',
+        consentAccepted: true,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      signDocumentSchema.safeParse({
+        documentId: '11111111-1111-4111-8111-111111111111',
+        method: 'typed',
+        typedName: 'Abebe Bikila',
+        filledDate: 'not-a-date',
+        consentAccepted: true,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      signDocumentSchema.safeParse({
+        documentId: '11111111-1111-4111-8111-111111111111',
+        method: 'typed',
+        typedName: 'Abebe Bikila',
         consentAccepted: false,
       }).success,
     ).toBe(false);
+  });
+
+  it('stamps typedName, filledDate, and initials into placed PDF fields', async () => {
+    const basePdf = await renderTextDocumentToPdf({
+      title: 'Internship Agreement',
+      referenceNumber: 'UPL-20261226-NAME01',
+      categoryLabel: 'Employment Agreement',
+      bodyText: 'Please write your full name, date, and initials below.',
+      companyName: 'GenZ Tech',
+    });
+
+    const { pdfBytes, sha256 } = await stampSignaturesOnPdf({
+      basePdfBytes: basePdf,
+      documentTitle: 'Internship Agreement',
+      referenceNumber: 'UPL-20261226-NAME01',
+      version: 1,
+      signatures: [
+        {
+          signerName: 'Profile Alias',
+          signatoryRole: 'employee',
+          method: 'typed',
+          typedName: 'Abebe Bikila Tadesse',
+          initials: 'ABT',
+          filledDate: '2026-12-31',
+          signedAtIso: '2026-12-26T10:00:00.000Z',
+        },
+      ],
+      fields: [
+        {
+          signatoryRole: 'employee',
+          fieldType: 'name',
+          pageNumber: 1,
+          xPct: 10,
+          yPct: 68,
+          widthPct: 32,
+          heightPct: 5,
+        },
+        {
+          signatoryRole: 'employee',
+          fieldType: 'signature',
+          pageNumber: 1,
+          xPct: 10,
+          yPct: 76,
+          widthPct: 34,
+          heightPct: 8,
+        },
+        {
+          signatoryRole: 'employee',
+          fieldType: 'date',
+          pageNumber: 1,
+          xPct: 10,
+          yPct: 86,
+          widthPct: 22,
+          heightPct: 5,
+        },
+        {
+          signatoryRole: 'employee',
+          fieldType: 'initials',
+          pageNumber: 1,
+          xPct: 36,
+          yPct: 86,
+          widthPct: 16,
+          heightPct: 5,
+        },
+      ],
+    });
+
+    expect(Buffer.from(pdfBytes.subarray(0, 4)).toString('ascii')).toBe('%PDF');
+    expect(pdfBytes.length).toBeGreaterThan(basePdf.length);
+    expect(sha256).toMatch(/^[a-f0-9]{64}$/);
   });
 
   it('extracts text from DOCX archives (including ZIP data descriptors) via mammoth', async () => {
