@@ -4,17 +4,24 @@ import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
   Download,
   FilePlus2,
   FileSignature,
   FileText,
+  PenTool,
   Plus,
   Search,
   Sparkles,
   Trash2,
   UploadCloud,
+  Users,
 } from 'lucide-react';
+import { toast } from 'sonner';
 
+import { RichTextEditor } from '@/components/editor/rich-text-editor';
 import { EmptyState } from '@/components/shared/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -47,13 +54,13 @@ import {
   DOCUMENT_STATUSES,
   SIGNATORY_ROLE_LABELS,
   SIGNATORY_ROLES,
-  SIGNATURE_FIELD_TYPES,
   TEMPLATE_PLACEHOLDERS,
   type DocumentCategory,
   type DocumentStatus,
   type SignatureFieldInput,
   type SignatoryRole,
 } from '@/features/documents/schemas';
+import { extractPlainTextFromTipTap, type TipTapNode } from '@/lib/tiptap';
 
 interface DocumentsWorkspaceClientProps {
   data: {
@@ -73,6 +80,40 @@ interface DocumentsWorkspaceClientProps {
   canManage: boolean;
 }
 
+const DEFAULT_DOC_NODE: TipTapNode = {
+  type: 'doc',
+  content: [
+    {
+      type: 'heading',
+      attrs: { level: 2 },
+      content: [{ type: 'text', text: 'Employment Agreement' }],
+    },
+    {
+      type: 'paragraph',
+      content: [
+        {
+          type: 'text',
+          text: 'This agreement is entered into between {{company_name}} and {{employee_name}} ({{job_title}}, {{department}}) effective {{agreement_date}}.',
+        },
+      ],
+    },
+  ],
+};
+
+function plainTextToTipTap(text: string): TipTapNode {
+  const lines = text.split('\n').filter((l) => l.trim().length > 0);
+  return {
+    type: 'doc',
+    content:
+      lines.length > 0
+        ? lines.map((line) => ({
+            type: 'paragraph',
+            content: [{ type: 'text', text: line }],
+          }))
+        : [{ type: 'paragraph' }],
+  };
+}
+
 export function DocumentsWorkspaceClient({
   data,
   canManage,
@@ -86,21 +127,18 @@ export function DocumentsWorkspaceClient({
   const [departmentFilter, setDepartmentFilter] = useState('');
   const [scopeTab, setScopeTab] = useState<'all' | 'mine' | 'pending' | 'completed'>('all');
 
+  // 3-Step Wizard state
   const [createOpen, setCreateOpen] = useState(false);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [prepMethod, setPrepMethod] = useState<'internal' | 'upload'>('internal');
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
-  // Shared document form state
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState<DocumentCategory>('employment_agreement');
   const [department, setDepartment] = useState('');
   const [dueAt, setDueAt] = useState('');
   const [templateId, setTemplateId] = useState('');
-  const [bodyText, setBodyText] = useState(
-    'EMPLOYMENT AGREEMENT\n\nThis agreement is entered into between {{company_name}} and {{employee_name}} ({{job_title}}, {{department}}) effective {{agreement_date}}.',
-  );
+  const [richDoc, setRichDoc] = useState<TipTapNode>(DEFAULT_DOC_NODE);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const [requiresAcknowledgment, setRequiresAcknowledgment] = useState(false);
@@ -115,30 +153,34 @@ export function DocumentsWorkspaceClient({
       requiresApproval: boolean;
     }>
   >([]);
+
   const [fields, setFields] = useState<SignatureFieldInput[]>([
     {
       signatoryRole: 'employee',
       fieldType: 'signature',
       pageNumber: 1,
-      xPct: 12,
+      xPct: 10,
       yPct: 76,
-      widthPct: 32,
-      heightPct: 8,
+      widthPct: 36,
+      heightPct: 9,
       label: 'Employee Signature',
     },
   ]);
+  const [activeFieldIdx, setActiveFieldIdx] = useState(0);
 
-  // Template form
+  // Template & Onboarding state
   const [tplTitle, setTplTitle] = useState('');
   const [tplCategory, setTplCategory] = useState<DocumentCategory>('nda');
   const [tplContent, setTplContent] = useState(
     'NON-DISCLOSURE AGREEMENT\n\nEmployee: {{employee_name}}\nRole: {{job_title}}\nCompany: {{company_name}}\nDate: {{agreement_date}}',
   );
-
-  // Onboarding rule form
   const [ruleTemplateId, setRuleTemplateId] = useState(data.templates[0]?.id ?? '');
   const [ruleTitle, setRuleTitle] = useState('');
   const [ruleDueDays, setRuleDueDays] = useState(7);
+
+  const myPendingDocs = data.items.filter((i) =>
+    ['pending', 'viewed'].includes(i.mySignatoryStatus ?? ''),
+  );
 
   const filtered = data.items.filter((item) => {
     if (scopeTab === 'mine' && !item.mySignatoryStatus) return false;
@@ -164,29 +206,41 @@ export function DocumentsWorkspaceClient({
     return true;
   });
 
+  function openWizard(mode: 'internal' | 'upload') {
+    setPrepMethod(mode);
+    setStep(1);
+    setCreateOpen(true);
+  }
+
   function applyTemplate(id: string) {
     setTemplateId(id);
     const tpl = data.templates.find((t) => t.id === id);
     if (tpl) {
       setTitle(tpl.title);
       setCategory(tpl.category as DocumentCategory);
-      setBodyText(tpl.contentMarkdown);
+      setRichDoc(plainTextToTipTap(tpl.contentMarkdown));
     }
   }
 
-  function addSignatoryRow() {
-    const firstMember = data.members[0];
-    if (!firstMember) return;
-    setSignatories((prev) => [
-      ...prev,
-      {
-        userId: firstMember.userId,
-        signatoryRole: 'employee',
-        signingOrder: prev.length + 1,
-        isRequired: true,
-        requiresApproval: false,
-      },
-    ]);
+  function toggleSignatory(member: OrgMemberOption) {
+    setSignatories((prev) => {
+      const exists = prev.some((s) => s.userId === member.userId);
+      if (exists) {
+        return prev
+          .filter((s) => s.userId !== member.userId)
+          .map((s, idx) => ({ ...s, signingOrder: idx + 1 }));
+      }
+      return [
+        ...prev,
+        {
+          userId: member.userId,
+          signatoryRole: 'employee',
+          signingOrder: prev.length + 1,
+          isRequired: true,
+          requiresApproval: false,
+        },
+      ];
+    });
   }
 
   function assignWholeDepartment(dept: string) {
@@ -200,18 +254,41 @@ export function DocumentsWorkspaceClient({
         requiresApproval: false,
       })),
     );
+    toast.success(`Selected ${deptMembers.length} team member(s).`);
   }
 
-  function handleCreateDocument(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setNotice(null);
+  function handleCanvasClick(e: React.MouseEvent<HTMLDivElement>) {
+    if (fields.length === 0) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const target = fields[activeFieldIdx] ?? fields[0]!;
+    const rawX = ((e.clientX - rect.left) / rect.width) * 100 - target.widthPct / 2;
+    const rawY = ((e.clientY - rect.top) / rect.height) * 100 - target.heightPct / 2;
+    const xPct = Math.round(Math.min(Math.max(rawX, 4), 95 - target.widthPct));
+    const yPct = Math.round(Math.min(Math.max(rawY, 4), 95 - target.heightPct));
+    setFields((prev) =>
+      prev.map((f, i) => (i === activeFieldIdx ? { ...f, xPct, yPct } : f)),
+    );
+  }
+
+  function handleSubmitWizard() {
+    const bodyText = extractPlainTextFromTipTap(richDoc).trim();
+
+    if (prepMethod === 'internal' && (!title.trim() || bodyText.length < 10)) {
+      toast.error('Please enter a title and agreement content.');
+      setStep(1);
+      return;
+    }
+    if (prepMethod === 'upload' && !uploadFile) {
+      toast.error('Please upload a PDF or DOCX file.');
+      setStep(1);
+      return;
+    }
 
     startTransition(async () => {
       if (prepMethod === 'internal') {
         const res = await createInternalDocumentAction({
-          title,
-          description: description || null,
+          title: title.trim(),
+          description: description.trim() || null,
           category,
           templateId: templateId || null,
           bodyText,
@@ -226,25 +303,20 @@ export function DocumentsWorkspaceClient({
           publishImmediately: true,
         });
         if (!res.ok) {
-          setError(res.error.message);
+          toast.error(res.error.message);
           return;
         }
+        toast.success('Agreement created and sent for signing.');
         setCreateOpen(false);
-        setNotice('Document created and sent for signing.');
         router.push(`/documents/${res.data.id}`);
         return;
       }
 
-      if (!uploadFile) {
-        setError('Please select or drop a PDF or DOCX file.');
-        return;
-      }
-
       const fd = new FormData();
-      fd.set('file', uploadFile);
-      fd.set('title', title || uploadFile.name.replace(/\.[^.]+$/, ''));
+      fd.set('file', uploadFile!);
+      fd.set('title', title.trim() || uploadFile!.name.replace(/\.[^.]+$/, ''));
       fd.set('category', category);
-      if (description) fd.set('description', description);
+      if (description.trim()) fd.set('description', description.trim());
       if (department) fd.set('department', department);
       if (dueAt) fd.set('dueAt', new Date(dueAt).toISOString());
       fd.set('signatoriesJson', JSON.stringify(signatories));
@@ -252,18 +324,17 @@ export function DocumentsWorkspaceClient({
 
       const res = await uploadExternalDocumentAction(fd);
       if (!res.ok) {
-        setError(res.error.message);
+        toast.error(res.error.message);
         return;
       }
+      toast.success('Document uploaded and sent for signing.');
       setCreateOpen(false);
-      setNotice('Document uploaded and prepared for signing.');
       router.push(`/documents/${res.data.id}`);
     });
   }
 
   function handleCreateTemplate(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
     startTransition(async () => {
       const res = await createTemplateAction({
         title: tplTitle,
@@ -271,11 +342,11 @@ export function DocumentsWorkspaceClient({
         contentMarkdown: tplContent,
       });
       if (!res.ok) {
-        setError(res.error.message);
+        toast.error(res.error.message);
         return;
       }
       setTplTitle('');
-      setNotice('Template saved.');
+      toast.success('Template saved.');
       router.refresh();
     });
   }
@@ -283,7 +354,6 @@ export function DocumentsWorkspaceClient({
   function handleCreateRule(e: React.FormEvent) {
     e.preventDefault();
     if (!ruleTemplateId) return;
-    setError(null);
     startTransition(async () => {
       const res = await createOnboardingRuleAction({
         templateId: ruleTemplateId,
@@ -292,11 +362,11 @@ export function DocumentsWorkspaceClient({
         requiresCompanyRep: false,
       });
       if (!res.ok) {
-        setError(res.error.message);
+        toast.error(res.error.message);
         return;
       }
       setRuleTitle('');
-      setNotice('Onboarding automation rule created.');
+      toast.success('Onboarding rule added.');
       router.refresh();
     });
   }
@@ -324,18 +394,28 @@ export function DocumentsWorkspaceClient({
 
   return (
     <div className="space-y-6">
-      {error ? (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          {error}
-        </div>
-      ) : null}
-      {notice ? (
-        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">
-          {notice}
-        </div>
+      {myPendingDocs.length > 0 ? (
+        <Card className="border-primary/40 bg-primary/5">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
+            <div className="flex items-center gap-3">
+              <PenTool className="size-5 text-primary" />
+              <div>
+                <div className="font-semibold text-sm">
+                  You have {myPendingDocs.length} document{myPendingDocs.length === 1 ? '' : 's'} waiting for your signature
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  Open and review your assigned agreements to sign them online.
+                </div>
+              </div>
+            </div>
+            <Button size="sm" onClick={() => setScopeTab('pending')}>
+              View Pending ({myPendingDocs.length})
+            </Button>
+          </CardContent>
+        </Card>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="pb-1">
             <CardTitle className="text-xs font-medium text-muted-foreground">Total Documents</CardTitle>
@@ -360,12 +440,6 @@ export function DocumentsWorkspaceClient({
           </CardHeader>
           <CardContent className="text-2xl font-bold text-destructive">{data.stats.overdue}</CardContent>
         </Card>
-        <Card>
-          <CardHeader className="pb-1">
-            <CardTitle className="text-xs font-medium text-muted-foreground">Awaiting Approval</CardTitle>
-          </CardHeader>
-          <CardContent className="text-2xl font-bold">{data.stats.pendingApproval}</CardContent>
-        </Card>
       </div>
 
       <Tabs defaultValue="documents">
@@ -373,19 +447,25 @@ export function DocumentsWorkspaceClient({
           <TabsList>
             <TabsTrigger value="documents">Documents</TabsTrigger>
             {canManage ? <TabsTrigger value="templates">Templates</TabsTrigger> : null}
-            {canManage ? <TabsTrigger value="onboarding">Onboarding Automation</TabsTrigger> : null}
+            {canManage ? <TabsTrigger value="onboarding">Onboarding</TabsTrigger> : null}
           </TabsList>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={exportCsv}>
               <Download className="size-3.5" />
               Export CSV
             </Button>
             {canManage ? (
-              <Button size="sm" onClick={() => setCreateOpen(true)}>
-                <Plus className="size-3.5" />
-                New Agreement / Upload
-              </Button>
+              <>
+                <Button variant="outline" size="sm" onClick={() => openWizard('upload')}>
+                  <UploadCloud className="size-3.5" />
+                  Upload PDF / DOCX
+                </Button>
+                <Button size="sm" onClick={() => openWizard('internal')}>
+                  <Plus className="size-3.5" />
+                  Write Agreement
+                </Button>
+              </>
             ) : null}
           </div>
         </div>
@@ -404,7 +484,7 @@ export function DocumentsWorkspaceClient({
                   : tab === 'mine'
                     ? 'My Documents'
                     : tab === 'pending'
-                      ? 'Pending My Signature'
+                      ? 'Needs My Signature'
                       : 'Completed'}
               </Button>
             ))}
@@ -461,8 +541,12 @@ export function DocumentsWorkspaceClient({
           {filtered.length === 0 ? (
             <EmptyState
               icon={FileSignature}
-              title="No documents found"
-              description="Documents assigned to you or matching your filters will appear here."
+              title="No documents yet"
+              description={
+                canManage
+                  ? 'Click "Write Agreement" or "Upload PDF / DOCX" to send your first document.'
+                  : 'Documents assigned to you will appear here.'
+              }
             />
           ) : (
             <div className="space-y-3">
@@ -481,16 +565,13 @@ export function DocumentsWorkspaceClient({
                           <Badge variant={d.status === 'completed' ? 'default' : 'outline'}>
                             {DOCUMENT_STATUS_LABELS[d.status as DocumentStatus] ?? d.status}
                           </Badge>
-                          <Badge variant="outline">
-                            {d.sourceType === 'upload' ? 'Uploaded' : 'Internal'} · v{d.currentVersion}
-                          </Badge>
                         </div>
                         <div className="font-semibold">{d.title}</div>
                       </div>
 
                       <div className="text-right text-xs text-muted-foreground">
                         <div>
-                          Signatures: {d.signedCount}/{d.signatoryCount}
+                          Signed: {d.signedCount} of {d.signatoryCount}
                         </div>
                         {d.dueAt ? <div>Due {new Date(d.dueAt).toLocaleDateString()}</div> : null}
                       </div>
@@ -512,7 +593,7 @@ export function DocumentsWorkspaceClient({
                 <form onSubmit={handleCreateTemplate} className="space-y-4">
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label>Template Title</Label>
+                      <Label>Template Name</Label>
                       <Input
                         value={tplTitle}
                         onChange={(e) => setTplTitle(e.target.value)}
@@ -535,7 +616,8 @@ export function DocumentsWorkspaceClient({
                       </select>
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-xs text-muted-foreground">Insert placeholder:</span>
                     {TEMPLATE_PLACEHOLDERS.map((ph) => (
                       <Button
                         key={ph}
@@ -577,12 +659,11 @@ export function DocumentsWorkspaceClient({
                       size="sm"
                       variant="outline"
                       onClick={() => {
-                        setPrepMethod('internal');
                         applyTemplate(t.id);
-                        setCreateOpen(true);
+                        openWizard('internal');
                       }}
                     >
-                      Use Template
+                      Use This Template
                     </Button>
                   </CardContent>
                 </Card>
@@ -597,18 +678,18 @@ export function DocumentsWorkspaceClient({
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
                   <Sparkles className="size-4 text-primary" />
-                  New Employee Onboarding Automation
+                  Automatic Onboarding Agreements
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <form onSubmit={handleCreateRule} className="grid gap-4 sm:grid-cols-4">
+                <form onSubmit={handleCreateRule} className="grid gap-3 sm:grid-cols-4">
                   <select
                     className="h-9 rounded-md border border-input bg-background px-3 text-sm"
                     value={ruleTemplateId}
                     onChange={(e) => setRuleTemplateId(e.target.value)}
                     required
                   >
-                    <option value="">Select Template</option>
+                    <option value="">Choose Template...</option>
                     {data.templates.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.title}
@@ -618,7 +699,7 @@ export function DocumentsWorkspaceClient({
                   <Input
                     value={ruleTitle}
                     onChange={(e) => setRuleTitle(e.target.value)}
-                    placeholder="Onboarding package title"
+                    placeholder="Package name (e.g. New Hire NDA)"
                     required
                   />
                   <Input
@@ -627,9 +708,10 @@ export function DocumentsWorkspaceClient({
                     max={90}
                     value={ruleDueDays}
                     onChange={(e) => setRuleDueDays(Number(e.target.value))}
+                    placeholder="Due in days"
                   />
                   <Button type="submit" disabled={isPending || !ruleTemplateId}>
-                    Add Rule
+                    Save Rule
                   </Button>
                 </form>
               </CardContent>
@@ -656,355 +738,463 @@ export function DocumentsWorkspaceClient({
         ) : null}
       </Tabs>
 
+      {/* Clean 3-Step Guided Wizard */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+        <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Prepare & Assign Document</DialogTitle>
+            <DialogTitle>
+              {step === 1
+                ? 'Step 1 of 3 — Prepare Document'
+                : step === 2
+                  ? 'Step 2 of 3 — Choose Who Signs'
+                  : 'Step 3 of 3 — Place Signature Boxes & Send'}
+            </DialogTitle>
           </DialogHeader>
 
-          <form onSubmit={handleCreateDocument} className="space-y-5">
-            <div className="flex gap-2">
-              <Button
+          <div className="flex gap-2">
+            {([1, 2, 3] as const).map((n) => (
+              <button
+                key={n}
                 type="button"
-                variant={prepMethod === 'internal' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setPrepMethod('internal')}
+                onClick={() => setStep(n)}
+                className={`flex-1 rounded-full py-1 text-xs font-medium transition-colors ${
+                  step === n
+                    ? 'bg-primary text-primary-foreground'
+                    : step > n
+                      ? 'bg-primary/20 text-primary'
+                      : 'bg-muted text-muted-foreground'
+                }`}
               >
-                <FilePlus2 className="size-3.5" />
-                Method 1: Internal Editor / Template
-              </Button>
-              <Button
-                type="button"
-                variant={prepMethod === 'upload' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setPrepMethod('upload')}
-              >
-                <UploadCloud className="size-3.5" />
-                Method 2: Upload PDF / DOCX
-              </Button>
-            </div>
+                {n === 1 ? '1. Document' : n === 2 ? '2. Signers' : '3. Placement & Send'}
+              </button>
+            ))}
+          </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1">
-                <Label>Title</Label>
-                <Input
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Agreement title"
-                  required={prepMethod === 'internal'}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>Category</Label>
-                <select
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as DocumentCategory)}
+          {step === 1 ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPrepMethod('internal')}
+                  className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${
+                    prepMethod === 'internal'
+                      ? 'border-primary bg-primary/5'
+                      : 'hover:bg-muted/40'
+                  }`}
                 >
-                  {DOCUMENT_CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {DOCUMENT_CATEGORY_LABELS[c]}
-                    </option>
-                  ))}
-                </select>
+                  <FilePlus2 className="size-5 shrink-0 text-primary" />
+                  <div>
+                    <div className="text-sm font-semibold">Write Agreement</div>
+                    <div className="text-xs text-muted-foreground">
+                      Rich-text editor & templates
+                    </div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPrepMethod('upload')}
+                  className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${
+                    prepMethod === 'upload'
+                      ? 'border-primary bg-primary/5'
+                      : 'hover:bg-muted/40'
+                  }`}
+                >
+                  <UploadCloud className="size-5 shrink-0 text-primary" />
+                  <div>
+                    <div className="text-sm font-semibold">Upload PDF or DOCX</div>
+                    <div className="text-xs text-muted-foreground">
+                      Drag & drop an existing file
+                    </div>
+                  </div>
+                </button>
               </div>
-              <div className="space-y-1">
-                <Label>Department (optional)</Label>
-                <Input
-                  value={department}
-                  onChange={(e) => setDepartment(e.target.value)}
-                  placeholder="e.g., Engineering"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>Signing Deadline</Label>
-                <Input type="date" value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
-              </div>
-              <div className="space-y-1 sm:col-span-2">
-                <Label>Description (optional)</Label>
-                <Input
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Brief summary or instructions for signatories"
-                />
-              </div>
-            </div>
 
-            {prepMethod === 'internal' ? (
-              <div className="space-y-2">
-                {data.templates.length > 0 ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <Label>Document Title</Label>
+                  <Input
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="e.g., Employment Agreement — Abebe"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>Category</Label>
                   <select
                     className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                    value={templateId}
-                    onChange={(e) => applyTemplate(e.target.value)}
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value as DocumentCategory)}
                   >
-                    <option value="">Start from blank or choose template...</option>
-                    {data.templates.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.title}
+                    {DOCUMENT_CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {DOCUMENT_CATEGORY_LABELS[c]}
                       </option>
                     ))}
                   </select>
-                ) : null}
-                <textarea
-                  className="min-h-[160px] w-full rounded-md border border-input bg-background p-3 text-sm"
-                  value={bodyText}
-                  onChange={(e) => setBodyText(e.target.value)}
-                  required
-                />
+                </div>
+                <div className="space-y-1">
+                  <Label>Department (optional)</Label>
+                  <Input
+                    value={department}
+                    onChange={(e) => setDepartment(e.target.value)}
+                    placeholder="e.g., Engineering"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>Signing Deadline (optional)</Label>
+                  <Input type="date" value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
+                </div>
+                <div className="space-y-1 sm:col-span-2">
+                  <Label>Short Note for Signers (optional)</Label>
+                  <Input
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="e.g., Please review and sign by Friday."
+                  />
+                </div>
               </div>
-            ) : (
-              <div
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragActive(true);
-                }}
-                onDragLeave={() => setDragActive(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setDragActive(false);
-                  const f = e.dataTransfer.files?.[0];
-                  if (f) setUploadFile(f);
-                }}
-                className={`rounded-lg border-2 border-dashed p-6 text-center text-sm ${
-                  dragActive ? 'border-primary bg-primary/5' : 'border-border'
-                }`}
-              >
-                <FileText className="mx-auto mb-2 size-6 text-muted-foreground" />
-                <p className="mb-2">Drag & drop a PDF or DOCX here, or select a file</p>
-                <Input
-                  type="file"
-                  accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                  onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
-                />
-                {uploadFile ? (
-                  <p className="mt-2 text-xs font-medium text-primary">
-                    Selected: {uploadFile.name} ({Math.round(uploadFile.size / 1024)} KB)
-                  </p>
-                ) : null}
-              </div>
-            )}
 
-            <div className="space-y-2 rounded-lg border p-3">
+              {prepMethod === 'internal' ? (
+                <div className="space-y-2">
+                  {data.templates.length > 0 ? (
+                    <div className="space-y-1">
+                      <Label className="text-xs">Start from a Template (optional)</Label>
+                      <select
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                        value={templateId}
+                        onChange={(e) => applyTemplate(e.target.value)}
+                      >
+                        <option value="">Blank document</option>
+                        {data.templates.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.title}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : null}
+                  <Label className="text-xs">Agreement Content</Label>
+                  <div className="rounded-lg border">
+                    <RichTextEditor
+                      value={richDoc}
+                      onChange={setRichDoc}
+                      placeholder="Write or paste the agreement text here..."
+                      minHeightClass="min-h-44"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragActive(true);
+                  }}
+                  onDragLeave={() => setDragActive(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragActive(false);
+                    const f = e.dataTransfer.files?.[0];
+                    if (f) setUploadFile(f);
+                  }}
+                  className={`rounded-xl border-2 border-dashed p-6 text-center text-sm ${
+                    dragActive ? 'border-primary bg-primary/5' : 'border-border'
+                  }`}
+                >
+                  <FileText className="mx-auto mb-2 size-7 text-muted-foreground" />
+                  <p className="mb-3 font-medium">Drag & drop a PDF or DOCX file here</p>
+                  <Input
+                    type="file"
+                    accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
+                  />
+                  {uploadFile ? (
+                    <div className="mt-3 flex items-center justify-center gap-2">
+                      <span className="text-xs font-medium text-primary">
+                        Ready: {uploadFile.name} ({Math.round(uploadFile.size / 1024)} KB)
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setUploadFile(null)}
+                      >
+                        <Trash2 className="size-3.5 text-destructive" />
+                        Remove
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+              )}
+
+              <div className="flex justify-end">
+                <Button type="button" onClick={() => setStep(2)}>
+                  Next: Choose Signers
+                  <ArrowRight className="size-4" />
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
+          {step === 2 ? (
+            <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Label className="text-xs font-semibold">Signatories & Signing Order</Label>
-                <div className="flex gap-2">
+                <Label className="flex items-center gap-1.5 text-sm font-semibold">
+                  <Users className="size-4 text-primary" />
+                  Select Employees & Signers
+                </Label>
+                <div className="flex flex-wrap gap-1.5">
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
-                    onClick={() => assignWholeDepartment(department)}
+                    onClick={() => assignWholeDepartment('')}
                   >
-                    Assign All {department || 'Team'}
+                    Select All ({data.members.length})
                   </Button>
-                  <Button type="button" size="sm" variant="outline" onClick={addSignatoryRow}>
-                    Add Signatory
-                  </Button>
+                  {data.departments.map((d) => (
+                    <Button
+                      key={d}
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => assignWholeDepartment(d)}
+                    >
+                      All {d}
+                    </Button>
+                  ))}
                 </div>
               </div>
-              {signatories.map((s, idx) => (
-                <div key={idx} className="grid gap-2 sm:grid-cols-4">
-                  <select
-                    className="h-8 rounded border px-2 text-xs"
-                    value={s.userId}
-                    onChange={(e) =>
-                      setSignatories((prev) =>
-                        prev.map((row, i) => (i === idx ? { ...row, userId: e.target.value } : row)),
-                      )
-                    }
-                  >
-                    {data.members.map((m) => (
-                      <option key={m.userId} value={m.userId}>
-                        {m.fullName}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    className="h-8 rounded border px-2 text-xs"
-                    value={s.signatoryRole}
-                    onChange={(e) =>
-                      setSignatories((prev) =>
-                        prev.map((row, i) =>
-                          i === idx ? { ...row, signatoryRole: e.target.value as SignatoryRole } : row,
-                        ),
-                      )
-                    }
-                  >
-                    {SIGNATORY_ROLES.map((r) => (
-                      <option key={r} value={r}>
-                        {SIGNATORY_ROLE_LABELS[r]}
-                      </option>
-                    ))}
-                  </select>
-                  <Input
-                    type="number"
-                    min={1}
-                    max={20}
-                    className="h-8 text-xs"
-                    value={s.signingOrder}
-                    onChange={(e) =>
-                      setSignatories((prev) =>
-                        prev.map((row, i) =>
-                          i === idx ? { ...row, signingOrder: Number(e.target.value) } : row,
-                        ),
-                      )
-                    }
+
+              <div className="max-h-52 space-y-1.5 overflow-y-auto rounded-lg border p-2">
+                {data.members.map((m) => {
+                  const selected = signatories.some((s) => s.userId === m.userId);
+                  return (
+                    <button
+                      key={m.userId}
+                      type="button"
+                      onClick={() => toggleSignatory(m)}
+                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition-colors ${
+                        selected ? 'bg-primary/10 text-foreground' : 'hover:bg-muted/50'
+                      }`}
+                    >
+                      <div>
+                        <span className="font-medium">{m.fullName}</span>
+                        <span className="ml-2 text-xs text-muted-foreground">
+                          {m.jobTitle || m.role}
+                          {m.department ? ` · ${m.department}` : ''}
+                        </span>
+                      </div>
+                      {selected ? <Check className="size-4 text-primary" /> : null}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {signatories.length > 0 ? (
+                <div className="space-y-2 rounded-lg border p-3">
+                  <Label className="text-xs font-semibold">
+                    Signing Order & Roles ({signatories.length} selected)
+                  </Label>
+                  {signatories.map((s, idx) => {
+                    const member = data.members.find((m) => m.userId === s.userId);
+                    return (
+                      <div key={s.userId} className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="w-6 text-center font-semibold">#{s.signingOrder}</span>
+                        <span className="min-w-32 flex-1 font-medium">
+                          {member?.fullName ?? 'Member'}
+                        </span>
+                        <select
+                          className="h-8 rounded border px-2"
+                          value={s.signatoryRole}
+                          onChange={(e) =>
+                            setSignatories((prev) =>
+                              prev.map((row, i) =>
+                                i === idx
+                                  ? { ...row, signatoryRole: e.target.value as SignatoryRole }
+                                  : row,
+                              ),
+                            )
+                          }
+                        >
+                          {SIGNATORY_ROLES.map((r) => (
+                            <option key={r} value={r}>
+                              {SIGNATORY_ROLE_LABELS[r]}
+                            </option>
+                          ))}
+                        </select>
+                        <Input
+                          type="number"
+                          min={1}
+                          max={20}
+                          className="h-8 w-16 text-xs"
+                          value={s.signingOrder}
+                          onChange={(e) =>
+                            setSignatories((prev) =>
+                              prev.map((row, i) =>
+                                i === idx ? { ...row, signingOrder: Number(e.target.value) } : row,
+                              ),
+                            )
+                          }
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() =>
+                            setSignatories((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                        >
+                          <Trash2 className="size-3.5 text-destructive" />
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : null}
+
+              <div className="flex flex-wrap gap-4 text-xs">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={signingOrderEnforced}
+                    onChange={(e) => setSigningOrderEnforced(e.target.checked)}
                   />
+                  Require signers to sign in order (#1 → #2 → ...)
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={requiresAcknowledgment}
+                    onChange={(e) => setRequiresAcknowledgment(e.target.checked)}
+                  />
+                  Allow quick &ldquo;Acknowledge&rdquo; button
+                </label>
+              </div>
+
+              <div className="flex justify-between">
+                <Button type="button" variant="outline" onClick={() => setStep(1)}>
+                  <ArrowLeft className="size-4" />
+                  Back
+                </Button>
+                <Button type="button" onClick={() => setStep(3)}>
+                  Next: Place Signatures
+                  <ArrowRight className="size-4" />
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
+          {step === 3 ? (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">
+                  Select a signature box below, then <strong>click anywhere on the page</strong> to
+                  place it.
+                </p>
+                <div className="flex gap-1.5">
                   <Button
                     type="button"
                     size="sm"
-                    variant="ghost"
-                    onClick={() => setSignatories((prev) => prev.filter((_, i) => i !== idx))}
+                    variant="outline"
+                    onClick={() => {
+                      const nextIdx = fields.length;
+                      setFields((prev) => [
+                        ...prev,
+                        {
+                          signatoryRole: 'company_rep',
+                          fieldType: 'signature',
+                          pageNumber: 1,
+                          xPct: 54,
+                          yPct: 76,
+                          widthPct: 36,
+                          heightPct: 9,
+                          label: 'Company Rep',
+                        },
+                      ]);
+                      setActiveFieldIdx(nextIdx);
+                    }}
                   >
-                    <Trash2 className="size-3.5 text-destructive" />
+                    + Company Rep Box
                   </Button>
                 </div>
-              ))}
-            </div>
+              </div>
 
-            <div className="space-y-2 rounded-lg border p-3">
-              <div className="flex items-center justify-between">
-                <Label className="text-xs font-semibold">Signature Field Placements (%)</Label>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    setFields((prev) => [
-                      ...prev,
-                      {
-                        signatoryRole: 'company_rep',
-                        fieldType: 'signature',
-                        pageNumber: 1,
-                        xPct: 55,
-                        yPct: 76,
-                        widthPct: 32,
-                        heightPct: 8,
-                        label: 'Company Rep',
-                      },
-                    ])
-                  }
-                >
-                  Add Field
+              <div className="flex flex-wrap gap-2">
+                {fields.map((f, idx) => (
+                  <div key={idx} className="flex items-center gap-1 rounded-lg border pr-1">
+                    <button
+                      type="button"
+                      onClick={() => setActiveFieldIdx(idx)}
+                      className={`rounded-l-lg px-3 py-1.5 text-xs font-medium ${
+                        activeFieldIdx === idx
+                          ? 'bg-primary/10 text-primary'
+                          : 'bg-muted/40'
+                      }`}
+                    >
+                      {SIGNATORY_ROLE_LABELS[f.signatoryRole]} ({f.fieldType})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFields((prev) => prev.filter((_, i) => i !== idx));
+                        setActiveFieldIdx(0);
+                      }}
+                      title="Remove signature field"
+                      className="rounded p-1 text-muted-foreground hover:text-destructive"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              {/* Visual Page Canvas */}
+              <div
+                onClick={handleCanvasClick}
+                className="relative mx-auto aspect-[1/1.25] w-full max-w-md cursor-crosshair overflow-hidden rounded-lg border bg-white p-6 shadow-sm"
+              >
+                <div className="space-y-2 opacity-30 select-none">
+                  <div className="h-3 w-1/3 rounded bg-slate-400" />
+                  <div className="h-4 w-2/3 rounded bg-slate-600" />
+                  <div className="mt-4 h-2 w-full rounded bg-slate-300" />
+                  <div className="h-2 w-5/6 rounded bg-slate-300" />
+                  <div className="h-2 w-4/6 rounded bg-slate-300" />
+                  <div className="mt-4 h-2 w-full rounded bg-slate-300" />
+                  <div className="h-2 w-3/4 rounded bg-slate-300" />
+                </div>
+
+                {fields.map((f, idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      left: `${f.xPct}%`,
+                      top: `${f.yPct}%`,
+                      width: `${f.widthPct}%`,
+                      height: `${f.heightPct}%`,
+                    }}
+                    className={`absolute flex items-center justify-center rounded border-2 text-[10px] font-semibold ${
+                      activeFieldIdx === idx
+                        ? 'border-primary bg-primary/15 text-primary'
+                        : 'border-slate-400 bg-slate-100/90 text-slate-700'
+                    }`}
+                  >
+                    {SIGNATORY_ROLE_LABELS[f.signatoryRole]}
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex justify-between">
+                <Button type="button" variant="outline" onClick={() => setStep(2)}>
+                  <ArrowLeft className="size-4" />
+                  Back
+                </Button>
+                <Button type="button" disabled={isPending} onClick={handleSubmitWizard}>
+                  <Check className="size-4" />
+                  {isPending ? 'Creating & Sending...' : 'Send Document'}
                 </Button>
               </div>
-              {fields.map((f, idx) => (
-                <div key={idx} className="grid gap-2 sm:grid-cols-5">
-                  <select
-                    className="h-8 rounded border px-2 text-xs"
-                    value={f.signatoryRole}
-                    onChange={(e) =>
-                      setFields((prev) =>
-                        prev.map((row, i) =>
-                          i === idx ? { ...row, signatoryRole: e.target.value as SignatoryRole } : row,
-                        ),
-                      )
-                    }
-                  >
-                    {SIGNATORY_ROLES.map((r) => (
-                      <option key={r} value={r}>
-                        {SIGNATORY_ROLE_LABELS[r]}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    className="h-8 rounded border px-2 text-xs"
-                    value={f.fieldType}
-                    onChange={(e) =>
-                      setFields((prev) =>
-                        prev.map((row, i) =>
-                          i === idx
-                            ? {
-                                ...row,
-                                fieldType: e.target.value as (typeof SIGNATURE_FIELD_TYPES)[number],
-                              }
-                            : row,
-                        ),
-                      )
-                    }
-                  >
-                    {SIGNATURE_FIELD_TYPES.map((ft) => (
-                      <option key={ft} value={ft}>
-                        {ft}
-                      </option>
-                    ))}
-                  </select>
-                  <Input
-                    type="number"
-                    min={1}
-                    className="h-8 text-xs"
-                    value={f.pageNumber}
-                    onChange={(e) =>
-                      setFields((prev) =>
-                        prev.map((row, i) =>
-                          i === idx ? { ...row, pageNumber: Number(e.target.value) } : row,
-                        ),
-                      )
-                    }
-                    placeholder="Page"
-                  />
-                  <Input
-                    type="number"
-                    min={0}
-                    max={95}
-                    className="h-8 text-xs"
-                    value={f.xPct}
-                    onChange={(e) =>
-                      setFields((prev) =>
-                        prev.map((row, i) =>
-                          i === idx ? { ...row, xPct: Number(e.target.value) } : row,
-                        ),
-                      )
-                    }
-                    placeholder="X %"
-                  />
-                  <Input
-                    type="number"
-                    min={0}
-                    max={95}
-                    className="h-8 text-xs"
-                    value={f.yPct}
-                    onChange={(e) =>
-                      setFields((prev) =>
-                        prev.map((row, i) =>
-                          i === idx ? { ...row, yPct: Number(e.target.value) } : row,
-                        ),
-                      )
-                    }
-                    placeholder="Y %"
-                  />
-                </div>
-              ))}
             </div>
-
-            <div className="flex flex-wrap gap-4 text-xs">
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={signingOrderEnforced}
-                  onChange={(e) => setSigningOrderEnforced(e.target.checked)}
-                />
-                Enforce sequential signing order
-              </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={requiresAcknowledgment}
-                  onChange={(e) => setRequiresAcknowledgment(e.target.checked)}
-                />
-                Allow acknowledgment-only signing
-              </label>
-            </div>
-
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isPending}>
-                {isPending ? 'Preparing PDF...' : 'Create & Send'}
-              </Button>
-            </div>
-          </form>
+          ) : null}
         </DialogContent>
       </Dialog>
     </div>

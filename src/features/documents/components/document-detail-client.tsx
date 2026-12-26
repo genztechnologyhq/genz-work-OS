@@ -13,6 +13,7 @@ import {
   History,
   MessageSquare,
   ShieldAlert,
+  Trash2,
   XCircle,
 } from 'lucide-react';
 
@@ -25,6 +26,7 @@ import { Input } from '@/components/ui/input';
 import {
   addDocumentCommentAction,
   cancelOrArchiveDocumentAction,
+  deleteDocumentAction,
   markDocumentViewedAction,
   reviewSignatoryAction,
   sendDocumentReminderAction,
@@ -113,7 +115,7 @@ export function DocumentDetailClient({
   const [commentBody, setCommentBody] = useState('');
   const [isInternalNote, setIsInternalNote] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
-  const [confirmAction, setConfirmAction] = useState<'cancel' | 'archive' | null>(null);
+  const [confirmAction, setConfirmAction] = useState<'cancel' | 'archive' | 'delete' | null>(null);
 
   const doc = detail.document;
 
@@ -194,6 +196,16 @@ export function DocumentDetailClient({
     if (!confirmAction) return;
     const action = confirmAction;
     startTransition(async () => {
+      if (action === 'delete') {
+        const res = await deleteDocumentAction(doc.id);
+        if (!res.ok) {
+          setError(res.error.message);
+          return;
+        }
+        setConfirmAction(null);
+        router.push('/documents');
+        return;
+      }
       const res = await cancelOrArchiveDocumentAction(doc.id, action);
       if (!res.ok) {
         setError(res.error.message);
@@ -288,6 +300,17 @@ export function DocumentDetailClient({
                 <Archive className="size-3.5" />
                 Archive
               </Button>
+              {doc.status !== 'completed' ? (
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => setConfirmAction('delete')}
+                  disabled={isPending}
+                >
+                  <Trash2 className="size-3.5" />
+                  Delete
+                </Button>
+              ) : null}
             </>
           ) : null}
         </div>
@@ -501,10 +524,26 @@ export function DocumentDetailClient({
         onOpenChange={(open) => {
           if (!open) setConfirmAction(null);
         }}
-        title={confirmAction === 'cancel' ? 'Cancel document?' : 'Archive document?'}
-        description="This action will be permanently recorded in the document audit trail."
-        confirmLabel={confirmAction === 'cancel' ? 'Cancel Document' : 'Archive'}
-        destructive={confirmAction === 'cancel'}
+        title={
+          confirmAction === 'delete'
+            ? 'Delete document permanently?'
+            : confirmAction === 'cancel'
+              ? 'Cancel document?'
+              : 'Archive document?'
+        }
+        description={
+          confirmAction === 'delete'
+            ? 'This will permanently delete the document and its uploaded files.'
+            : 'This action will be permanently recorded in the document audit trail.'
+        }
+        confirmLabel={
+          confirmAction === 'delete'
+            ? 'Delete'
+            : confirmAction === 'cancel'
+              ? 'Cancel Document'
+              : 'Archive'
+        }
+        destructive={confirmAction === 'cancel' || confirmAction === 'delete'}
         pending={isPending}
         onConfirm={handleCancelOrArchive}
       />

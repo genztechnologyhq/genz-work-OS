@@ -853,6 +853,52 @@ export async function cancelOrArchiveDocumentAction(
   return ok({ status: nextStatus });
 }
 
+export async function deleteDocumentAction(
+  documentId: string,
+): Promise<ActionResult<{ deleted: true }>> {
+  const ctx = await requireActiveMember();
+  if (!canDeleteDocuments(ctx.membership)) {
+    return fail('FORBIDDEN', 'Only Admins can delete documents.');
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { data: doc } = await supabase
+    .from('documents')
+    .select('id, status')
+    .eq('id', documentId)
+    .eq('org_id', ctx.organization.id)
+    .maybeSingle();
+
+  if (!doc) return fail('NOT_FOUND', 'Document not found.');
+  if (doc.status === 'completed') {
+    return fail('CONFLICT', 'Completed agreements cannot be deleted; archive them instead.');
+  }
+
+  const { data: versions } = await supabase
+    .from('document_versions')
+    .select('file_path, original_file_path')
+    .eq('document_id', documentId);
+
+  const paths = (versions ?? [])
+    .flatMap((v) => [v.file_path, v.original_file_path])
+    .filter((p): p is string => Boolean(p));
+
+  if (paths.length > 0) {
+    await supabase.storage.from('documents-vault').remove(paths);
+  }
+
+  const { error } = await supabase
+    .from('documents')
+    .delete()
+    .eq('id', documentId)
+    .eq('org_id', ctx.organization.id);
+
+  if (error) return mapPostgresError(error);
+
+  revalidatePath('/documents');
+  return ok({ deleted: true });
+}
+
 export async function createOnboardingRuleAction(
   input: z.infer<typeof createOnboardingRuleSchema>,
 ): Promise<ActionResult<{ id: string }>> {
