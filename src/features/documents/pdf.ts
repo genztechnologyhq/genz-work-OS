@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { inflateRawSync } from 'node:zlib';
+import mammoth from 'mammoth';
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib';
 
 const execFileAsync = promisify(execFile);
@@ -33,7 +34,7 @@ export function htmlOrMarkdownToPlainParagraphs(input: string): string[] {
   const normalized = input
     .replace(/<\/(p|h1|h2|h3|h4|li|tr|div)>/gi, '\n')
     .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<li[^>]*>/gi, '• ')
+    .replace(/<li[^>]*>/gi, '- ')
     .replace(/<[^>]+>/g, '')
     .replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&')
@@ -148,10 +149,19 @@ export async function renderTextDocumentToPdf(params: {
 }
 
 /**
- * Extracts readable text from a DOCX buffer (ZIP local-file entries -> word/document.xml)
- * when LibreOffice is unavailable, so DOCX uploads always produce a standardized PDF.
+ * Extracts readable text from a DOCX buffer using `mammoth` (handles Word, Google Docs,
+ * LibreOffice, and ZIP data-descriptor entries reliably). Falls back to reading
+ * `word/document.xml` directly if mammoth fails.
  */
-export function extractDocxTextFallback(docxBytes: Uint8Array): string {
+export async function extractDocxTextFallback(docxBytes: Uint8Array): Promise<string> {
+  try {
+    const result = await mammoth.extractRawText({ buffer: Buffer.from(docxBytes) });
+    const text = result.value?.trim();
+    if (text) return text;
+  } catch {
+    // fall through to lightweight ZIP XML scan
+  }
+
   const buf = Buffer.from(docxBytes);
   let offset = 0;
   while (offset + 30 <= buf.length) {
@@ -164,7 +174,7 @@ export function extractDocxTextFallback(docxBytes: Uint8Array): string {
     const name = buf.toString('utf8', offset + 30, offset + 30 + nameLen);
     const dataStart = offset + 30 + nameLen + extraLen;
     const dataEnd = dataStart + compSize;
-    if (dataEnd > buf.length) break;
+    if (compSize === 0 || dataEnd > buf.length) break;
 
     if (name === 'word/document.xml') {
       const compressed = buf.subarray(dataStart, dataEnd);
@@ -174,11 +184,17 @@ export function extractDocxTextFallback(docxBytes: Uint8Array): string {
           : compression === 0
             ? compressed.toString('utf8')
             : '';
-      return xml
+      const parsed = xml
         .replace(/<\/w:p>/g, '\n')
         .replace(/<w:tab\/>/g, '  ')
         .replace(/<[^>]+>/g, '')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&apos;/g, "'")
         .trim();
+      if (parsed) return parsed;
     }
     offset = dataEnd;
   }
@@ -202,7 +218,7 @@ export async function convertDocxToPdf(params: {
       });
       return await readFile(join(dir, 'input.pdf'));
     } catch {
-      const extracted = extractDocxTextFallback(params.docxBytes);
+      const extracted = await extractDocxTextFallback(params.docxBytes);
       return renderTextDocumentToPdf({
         title: params.title,
         referenceNumber: params.referenceNumber,

@@ -957,7 +957,7 @@ export async function previewDocxAction(
 
   const title = String(formData.get('title') ?? '').trim() || file.name.replace(/\.[^.]+$/, '');
   const category = (String(formData.get('category') ?? 'other') || 'other') as DocumentCategory;
-  const previewText = extractDocxTextFallback(rawBytes);
+  const previewText = await extractDocxTextFallback(rawBytes);
   const pdfBytes = await convertDocxToPdf({
     title,
     referenceNumber: 'PREVIEW',

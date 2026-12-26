@@ -170,6 +170,7 @@ export function DocumentsWorkspaceClient({
   const [activeFieldIdx, setActiveFieldIdx] = useState(0);
   const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewMode, setPreviewMode] = useState<'place' | 'scroll'>('place');
   const dragBoxIdxRef = useRef<number | null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
 
@@ -1311,12 +1312,34 @@ export function DocumentsWorkspaceClient({
                 </div>
 
                 {/* Right Canvas: Real Document Review + Interactive Placement */}
-                <div className="lg:col-span-8">
+                <div className="space-y-2 lg:col-span-8">
+                  {prepMethod === 'upload' && previewPdfUrl ? (
+                    <div className="flex items-center justify-end gap-1.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={previewMode === 'place' ? 'default' : 'outline'}
+                        className="h-7 text-xs"
+                        onClick={() => setPreviewMode('place')}
+                      >
+                        Place Boxes
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={previewMode === 'scroll' ? 'default' : 'outline'}
+                        className="h-7 text-xs"
+                        onClick={() => setPreviewMode('scroll')}
+                      >
+                        Scroll / Read Document
+                      </Button>
+                    </div>
+                  ) : null}
                   <div
                     ref={canvasRef}
-                    onClick={handleCanvasClick}
+                    onClick={previewMode === 'place' ? handleCanvasClick : undefined}
                     onPointerMove={(e) => {
-                      if (dragBoxIdxRef.current !== null) {
+                      if (previewMode === 'place' && dragBoxIdxRef.current !== null) {
                         moveBoxToClientPoint(dragBoxIdxRef.current, e.clientX, e.clientY);
                       }
                     }}
@@ -1326,7 +1349,9 @@ export function DocumentsWorkspaceClient({
                     onPointerLeave={() => {
                       dragBoxIdxRef.current = null;
                     }}
-                    className="relative mx-auto aspect-[1/1.29] w-full cursor-crosshair overflow-hidden rounded-xl border bg-white text-slate-900 shadow-sm"
+                    className={`relative mx-auto aspect-[1/1.29] max-h-[68vh] w-full max-w-[540px] overflow-hidden rounded-xl border bg-white text-slate-900 shadow-sm ${
+                      previewMode === 'place' ? 'cursor-crosshair' : 'cursor-default'
+                    }`}
                   >
                     {prepMethod === 'upload' ? (
                       previewLoading ? (
@@ -1335,9 +1360,11 @@ export function DocumentsWorkspaceClient({
                         </div>
                       ) : previewPdfUrl ? (
                         <iframe
-                          src={`${previewPdfUrl}#toolbar=0&navpanes=0`}
+                          src={`${previewPdfUrl}#toolbar=0&navpanes=0&view=FitH`}
                           title="Document preview"
-                          className="pointer-events-none h-full w-full border-0"
+                          className={`h-full w-full border-0 ${
+                            previewMode === 'place' ? 'pointer-events-none' : 'pointer-events-auto'
+                          }`}
                         />
                       ) : (
                         <div className="flex h-full items-center justify-center p-6 text-sm text-slate-500">
@@ -1361,7 +1388,8 @@ export function DocumentsWorkspaceClient({
                     )}
 
                     {/* Interactive Draggable Signature Boxes */}
-                    {fields.map((f, idx) => (
+                    {previewMode === 'place' &&
+                      fields.map((f, idx) => (
                       <div
                         key={idx}
                         onPointerDown={(e) => {

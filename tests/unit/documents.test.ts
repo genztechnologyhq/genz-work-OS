@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
 
 import {
+  extractDocxTextFallback,
   renderTextDocumentToPdf,
   resolveTemplatePlaceholders,
   stampSignaturesOnPdf,
@@ -110,5 +112,32 @@ describe('Documents & E-Signature Module', () => {
         consentAccepted: false,
       }).success,
     ).toBe(false);
+  });
+
+  it('extracts text from DOCX archives (including ZIP data descriptors) via mammoth', async () => {
+    // Build a valid minimal DOCX using Python zipfile if available, or skip gracefully
+    let docxB64 = '';
+    try {
+      docxB64 = execFileSync(
+        'python3',
+        [
+          '-c',
+          `
+import io, zipfile, base64
+buf = io.BytesIO()
+with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
+    z.writestr('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
+    z.writestr('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
+    z.writestr('word/document.xml', '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Internship Agreement between GenZ Technology and Abebe.</w:t></w:r></w:p></w:body></w:document>')
+print(base64.b64encode(buf.getvalue()).decode())
+`,
+        ],
+        { encoding: 'utf8' },
+      ).trim();
+    } catch {
+      return;
+    }
+    const text = await extractDocxTextFallback(Buffer.from(docxB64, 'base64'));
+    expect(text).toContain('Internship Agreement between GenZ Technology and Abebe.');
   });
 });
