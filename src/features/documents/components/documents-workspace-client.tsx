@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -39,6 +39,7 @@ import {
   createInternalDocumentAction,
   createOnboardingRuleAction,
   createTemplateAction,
+  previewDocxAction,
   uploadExternalDocumentAction,
 } from '@/features/documents/actions';
 import type {
@@ -167,6 +168,18 @@ export function DocumentsWorkspaceClient({
     },
   ]);
   const [activeFieldIdx, setActiveFieldIdx] = useState(0);
+  const [previewPdfUrl, setPreviewPdfUrl] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const dragBoxIdxRef = useRef<number | null>(null);
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (previewPdfUrl?.startsWith('blob:')) {
+        URL.revokeObjectURL(previewPdfUrl);
+      }
+    };
+  }, [previewPdfUrl]);
 
   // Template & Onboarding state
   const [tplTitle, setTplTitle] = useState('');
@@ -257,17 +270,53 @@ export function DocumentsWorkspaceClient({
     toast.success(`Selected ${deptMembers.length} team member(s).`);
   }
 
+  function moveBoxToClientPoint(idx: number, clientX: number, clientY: number) {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const target = fields[idx];
+    if (!target) return;
+    const rawX = ((clientX - rect.left) / rect.width) * 100 - target.widthPct / 2;
+    const rawY = ((clientY - rect.top) / rect.height) * 100 - target.heightPct / 2;
+    const xPct = Math.round(Math.min(Math.max(rawX, 2), 96 - target.widthPct));
+    const yPct = Math.round(Math.min(Math.max(rawY, 2), 96 - target.heightPct));
+    setFields((prev) => prev.map((f, i) => (i === idx ? { ...f, xPct, yPct } : f)));
+  }
+
   function handleCanvasClick(e: React.MouseEvent<HTMLDivElement>) {
-    if (fields.length === 0) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const target = fields[activeFieldIdx] ?? fields[0]!;
-    const rawX = ((e.clientX - rect.left) / rect.width) * 100 - target.widthPct / 2;
-    const rawY = ((e.clientY - rect.top) / rect.height) * 100 - target.heightPct / 2;
-    const xPct = Math.round(Math.min(Math.max(rawX, 4), 95 - target.widthPct));
-    const yPct = Math.round(Math.min(Math.max(rawY, 4), 95 - target.heightPct));
-    setFields((prev) =>
-      prev.map((f, i) => (i === activeFieldIdx ? { ...f, xPct, yPct } : f)),
-    );
+    if (fields.length === 0 || dragBoxIdxRef.current !== null) return;
+    moveBoxToClientPoint(activeFieldIdx, e.clientX, e.clientY);
+  }
+
+  async function goToPlacementStep() {
+    setStep(3);
+    if (prepMethod !== 'upload' || !uploadFile) {
+      if (previewPdfUrl?.startsWith('blob:')) URL.revokeObjectURL(previewPdfUrl);
+      setPreviewPdfUrl(null);
+      return;
+    }
+
+    if (uploadFile.type === 'application/pdf' || uploadFile.name.toLowerCase().endsWith('.pdf')) {
+      if (previewPdfUrl?.startsWith('blob:')) URL.revokeObjectURL(previewPdfUrl);
+      setPreviewPdfUrl(URL.createObjectURL(uploadFile));
+      return;
+    }
+
+    setPreviewLoading(true);
+    try {
+      const fd = new FormData();
+      fd.set('file', uploadFile);
+      fd.set('title', title || uploadFile.name.replace(/\.[^.]+$/, ''));
+      fd.set('category', category);
+      const res = await previewDocxAction(fd);
+      if (res.ok) {
+        setPreviewPdfUrl(res.data.pdfDataUrl);
+      } else {
+        toast.error(res.error.message);
+      }
+    } finally {
+      setPreviewLoading(false);
+    }
   }
 
   function handleSubmitWizard() {
@@ -740,7 +789,7 @@ export function DocumentsWorkspaceClient({
 
       {/* Clean 3-Step Guided Wizard */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
+        <DialogContent className="max-h-[92vh] max-w-5xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {step === 1
@@ -1076,7 +1125,7 @@ export function DocumentsWorkspaceClient({
                   <ArrowLeft className="size-4" />
                   Back
                 </Button>
-                <Button type="button" onClick={() => setStep(3)}>
+                <Button type="button" onClick={() => void goToPlacementStep()}>
                   Next: Place Signatures
                   <ArrowRight className="size-4" />
                 </Button>
@@ -1086,101 +1135,246 @@ export function DocumentsWorkspaceClient({
 
           {step === 3 ? (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-muted-foreground">
-                  Select a signature box below, then <strong>click anywhere on the page</strong> to
-                  place it.
-                </p>
-                <div className="flex gap-1.5">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      const nextIdx = fields.length;
-                      setFields((prev) => [
-                        ...prev,
-                        {
-                          signatoryRole: 'company_rep',
-                          fieldType: 'signature',
-                          pageNumber: 1,
-                          xPct: 54,
-                          yPct: 76,
-                          widthPct: 36,
-                          heightPct: 9,
-                          label: 'Company Rep',
-                        },
-                      ]);
-                      setActiveFieldIdx(nextIdx);
-                    }}
-                  >
-                    + Company Rep Box
-                  </Button>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                {fields.map((f, idx) => (
-                  <div key={idx} className="flex items-center gap-1 rounded-lg border pr-1">
-                    <button
-                      type="button"
-                      onClick={() => setActiveFieldIdx(idx)}
-                      className={`rounded-l-lg px-3 py-1.5 text-xs font-medium ${
-                        activeFieldIdx === idx
-                          ? 'bg-primary/10 text-primary'
-                          : 'bg-muted/40'
-                      }`}
-                    >
-                      {SIGNATORY_ROLE_LABELS[f.signatoryRole]} ({f.fieldType})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFields((prev) => prev.filter((_, i) => i !== idx));
-                        setActiveFieldIdx(0);
-                      }}
-                      title="Remove signature field"
-                      className="rounded p-1 text-muted-foreground hover:text-destructive"
-                    >
-                      <Trash2 className="size-3.5" />
-                    </button>
+              <div className="grid gap-4 lg:grid-cols-12">
+                {/* Left Sidebar: Field Palette */}
+                <div className="space-y-3 lg:col-span-4">
+                  <div className="rounded-xl border bg-muted/20 p-3 space-y-2.5">
+                    <div className="text-xs font-semibold">Add Signature / Info Fields</div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="justify-start text-xs"
+                        onClick={() => {
+                          const nextIdx = fields.length;
+                          setFields((prev) => [
+                            ...prev,
+                            {
+                              signatoryRole: 'employee',
+                              fieldType: 'signature',
+                              pageNumber: 1,
+                              xPct: 10,
+                              yPct: 76,
+                              widthPct: 34,
+                              heightPct: 8,
+                              label: 'Employee Signature',
+                            },
+                          ]);
+                          setActiveFieldIdx(nextIdx);
+                        }}
+                      >
+                        + Employee Sign
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="justify-start text-xs"
+                        onClick={() => {
+                          const nextIdx = fields.length;
+                          setFields((prev) => [
+                            ...prev,
+                            {
+                              signatoryRole: 'company_rep',
+                              fieldType: 'signature',
+                              pageNumber: 1,
+                              xPct: 54,
+                              yPct: 76,
+                              widthPct: 34,
+                              heightPct: 8,
+                              label: 'Company Rep',
+                            },
+                          ]);
+                          setActiveFieldIdx(nextIdx);
+                        }}
+                      >
+                        + Company Rep
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="justify-start text-xs"
+                        onClick={() => {
+                          const nextIdx = fields.length;
+                          setFields((prev) => [
+                            ...prev,
+                            {
+                              signatoryRole: 'employee',
+                              fieldType: 'date',
+                              pageNumber: 1,
+                              xPct: 10,
+                              yPct: 86,
+                              widthPct: 22,
+                              heightPct: 6,
+                              label: 'Date Signed',
+                            },
+                          ]);
+                          setActiveFieldIdx(nextIdx);
+                        }}
+                      >
+                        + Date Signed
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="justify-start text-xs"
+                        onClick={() => {
+                          const nextIdx = fields.length;
+                          setFields((prev) => [
+                            ...prev,
+                            {
+                              signatoryRole: 'employee',
+                              fieldType: 'initials',
+                              pageNumber: 1,
+                              xPct: 36,
+                              yPct: 86,
+                              widthPct: 16,
+                              heightPct: 6,
+                              label: 'Initials',
+                            },
+                          ]);
+                          setActiveFieldIdx(nextIdx);
+                        }}
+                      >
+                        + Initials
+                      </Button>
+                    </div>
                   </div>
-                ))}
-              </div>
 
-              {/* Visual Page Canvas */}
-              <div
-                onClick={handleCanvasClick}
-                className="relative mx-auto aspect-[1/1.25] w-full max-w-md cursor-crosshair overflow-hidden rounded-lg border bg-white p-6 shadow-sm"
-              >
-                <div className="space-y-2 opacity-30 select-none">
-                  <div className="h-3 w-1/3 rounded bg-slate-400" />
-                  <div className="h-4 w-2/3 rounded bg-slate-600" />
-                  <div className="mt-4 h-2 w-full rounded bg-slate-300" />
-                  <div className="h-2 w-5/6 rounded bg-slate-300" />
-                  <div className="h-2 w-4/6 rounded bg-slate-300" />
-                  <div className="mt-4 h-2 w-full rounded bg-slate-300" />
-                  <div className="h-2 w-3/4 rounded bg-slate-300" />
+                  <div className="space-y-2">
+                    <div className="text-xs font-semibold">
+                      Placed Fields ({fields.length}) — click or drag on page
+                    </div>
+                    {fields.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        No fields placed. An Electronic Signature Certificate page will be appended automatically.
+                      </p>
+                    ) : (
+                      fields.map((f, idx) => (
+                        <div
+                          key={idx}
+                          className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-xs ${
+                            activeFieldIdx === idx ? 'border-primary bg-primary/10' : 'bg-background'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setActiveFieldIdx(idx)}
+                            className="flex-1 text-left font-medium"
+                          >
+                            {SIGNATORY_ROLE_LABELS[f.signatoryRole]} · {f.fieldType} (P{f.pageNumber})
+                          </button>
+                          <Input
+                            type="number"
+                            min={1}
+                            max={50}
+                            value={f.pageNumber}
+                            onChange={(e) =>
+                              setFields((prev) =>
+                                prev.map((row, i) =>
+                                  i === idx ? { ...row, pageNumber: Number(e.target.value) || 1 } : row,
+                                ),
+                              )
+                            }
+                            className="h-6 w-12 px-1.5 text-center text-xs"
+                            title="Page number"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFields((prev) => prev.filter((_, i) => i !== idx));
+                              setActiveFieldIdx(0);
+                            }}
+                            title="Remove field"
+                            className="rounded p-1 text-muted-foreground hover:text-destructive"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </div>
 
-                {fields.map((f, idx) => (
+                {/* Right Canvas: Real Document Review + Interactive Placement */}
+                <div className="lg:col-span-8">
                   <div
-                    key={idx}
-                    style={{
-                      left: `${f.xPct}%`,
-                      top: `${f.yPct}%`,
-                      width: `${f.widthPct}%`,
-                      height: `${f.heightPct}%`,
+                    ref={canvasRef}
+                    onClick={handleCanvasClick}
+                    onPointerMove={(e) => {
+                      if (dragBoxIdxRef.current !== null) {
+                        moveBoxToClientPoint(dragBoxIdxRef.current, e.clientX, e.clientY);
+                      }
                     }}
-                    className={`absolute flex items-center justify-center rounded border-2 text-[10px] font-semibold ${
-                      activeFieldIdx === idx
-                        ? 'border-primary bg-primary/15 text-primary'
-                        : 'border-slate-400 bg-slate-100/90 text-slate-700'
-                    }`}
+                    onPointerUp={() => {
+                      dragBoxIdxRef.current = null;
+                    }}
+                    onPointerLeave={() => {
+                      dragBoxIdxRef.current = null;
+                    }}
+                    className="relative mx-auto aspect-[1/1.29] w-full cursor-crosshair overflow-hidden rounded-xl border bg-white text-slate-900 shadow-sm"
                   >
-                    {SIGNATORY_ROLE_LABELS[f.signatoryRole]}
+                    {prepMethod === 'upload' ? (
+                      previewLoading ? (
+                        <div className="flex h-full items-center justify-center text-sm text-slate-500">
+                          Rendering document preview...
+                        </div>
+                      ) : previewPdfUrl ? (
+                        <iframe
+                          src={`${previewPdfUrl}#toolbar=0&navpanes=0`}
+                          title="Document preview"
+                          className="pointer-events-none h-full w-full border-0"
+                        />
+                      ) : (
+                        <div className="flex h-full items-center justify-center p-6 text-sm text-slate-500">
+                          Upload a PDF or DOCX in Step 1 to preview it here.
+                        </div>
+                      )
+                    ) : (
+                      <div className="h-full overflow-y-auto p-8 text-sm leading-relaxed text-slate-800">
+                        <div className="mb-4 border-b pb-3">
+                          <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                            {DOCUMENT_CATEGORY_LABELS[category]}
+                          </div>
+                          <h3 className="text-lg font-bold text-slate-900">
+                            {title || 'Untitled Agreement'}
+                          </h3>
+                        </div>
+                        <div className="whitespace-pre-wrap">
+                          {extractPlainTextFromTipTap(richDoc) || 'No content entered.'}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Interactive Draggable Signature Boxes */}
+                    {fields.map((f, idx) => (
+                      <div
+                        key={idx}
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          setActiveFieldIdx(idx);
+                          dragBoxIdxRef.current = idx;
+                        }}
+                        style={{
+                          left: `${f.xPct}%`,
+                          top: `${f.yPct}%`,
+                          width: `${f.widthPct}%`,
+                          height: `${f.heightPct}%`,
+                        }}
+                        className={`absolute flex cursor-grab items-center justify-center rounded-md border-2 px-2 text-center text-[11px] font-semibold shadow-sm select-none active:cursor-grabbing ${
+                          activeFieldIdx === idx
+                            ? 'border-primary bg-primary/20 text-primary ring-2 ring-primary/30'
+                            : 'border-slate-500 bg-white/90 text-slate-800'
+                        }`}
+                      >
+                        {SIGNATORY_ROLE_LABELS[f.signatoryRole]} · {f.fieldType}
+                      </div>
+                    ))}
                   </div>
-                ))}
+                </div>
               </div>
 
               <div className="flex justify-between">

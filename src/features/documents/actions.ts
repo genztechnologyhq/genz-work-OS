@@ -928,3 +928,43 @@ export async function createOnboardingRuleAction(
   revalidatePath('/documents');
   return ok({ id: data.id });
 }
+
+export async function previewDocxAction(
+  formData: FormData,
+): Promise<ActionResult<{ pdfDataUrl: string }>> {
+  const ctx = await requireActiveMember();
+  if (!canManageDocuments(ctx.membership)) {
+    return fail('FORBIDDEN', 'Only Admins or HR/Product Managers can preview documents.');
+  }
+
+  const file = formData.get('file');
+  if (!(file instanceof File) || file.size === 0) {
+    return fail('VALIDATION', 'Please select a DOCX file.');
+  }
+  if (file.size > MAX_DOC_BYTES) {
+    return fail('VALIDATION', 'File exceeds the 15 MB upload limit.');
+  }
+
+  const rawBytes = new Uint8Array(await file.arrayBuffer());
+  const detected = sniffDocumentMime(rawBytes);
+  if (detected === 'pdf') {
+    const b64 = Buffer.from(rawBytes).toString('base64');
+    return ok({ pdfDataUrl: `data:application/pdf;base64,${b64}` });
+  }
+  if (detected !== 'docx') {
+    return fail('VALIDATION', 'Only valid PDF or DOCX files are supported.');
+  }
+
+  const title = String(formData.get('title') ?? '').trim() || file.name.replace(/\.[^.]+$/, '');
+  const category = (String(formData.get('category') ?? 'other') || 'other') as DocumentCategory;
+  const pdfBytes = await convertDocxToPdf({
+    title,
+    referenceNumber: 'PREVIEW',
+    categoryLabel: DOCUMENT_CATEGORY_LABELS[category] ?? 'Document',
+    companyName: ctx.organization.name,
+    docxBytes: rawBytes,
+  });
+
+  const b64 = Buffer.from(pdfBytes).toString('base64');
+  return ok({ pdfDataUrl: `data:application/pdf;base64,${b64}` });
+}
