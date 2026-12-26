@@ -1,0 +1,513 @@
+'use client';
+
+import { useEffect, useState, useTransition } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  Archive,
+  ArrowLeft,
+  Bell,
+  CheckCircle2,
+  Download,
+  FileText,
+  History,
+  MessageSquare,
+  ShieldAlert,
+  XCircle,
+} from 'lucide-react';
+
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { UserAvatar } from '@/components/shared/user-avatar';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import {
+  addDocumentCommentAction,
+  cancelOrArchiveDocumentAction,
+  markDocumentViewedAction,
+  reviewSignatoryAction,
+  sendDocumentReminderAction,
+  signDocumentAction,
+} from '@/features/documents/actions';
+import { SignaturePad } from '@/features/documents/components/signature-pad';
+import {
+  DOCUMENT_CATEGORY_LABELS,
+  DOCUMENT_STATUS_LABELS,
+  SIGNATORY_ROLE_LABELS,
+  type DocumentCategory,
+  type DocumentStatus,
+  type SignatoryRole,
+} from '@/features/documents/schemas';
+
+interface DocumentDetailClientProps {
+  detail: {
+    document: {
+      id: string;
+      reference_number: string;
+      title: string;
+      description: string | null;
+      category: string;
+      status: string;
+      source_type: string;
+      current_version: number;
+      requires_acknowledgment: boolean;
+      allow_comments: boolean;
+      due_at: string | null;
+      completed_at: string | null;
+      completed_sha256: string | null;
+    };
+    latestVersion: {
+      rendered_body: string | null;
+      sha256_hash: string | null;
+    } | null;
+    pdfPreviewUrl: string | null;
+    completedPdfUrl: string | null;
+    originalFileUrl: string | null;
+    signatories: Array<{
+      id: string;
+      user_id: string;
+      userName: string;
+      userEmail: string;
+      avatarUrl: string | null;
+      signatory_role: string;
+      signing_order: number;
+      is_required: boolean;
+      status: string;
+      signed_at: string | null;
+    }>;
+    comments: Array<{
+      id: string;
+      authorName: string;
+      avatarUrl: string | null;
+      body: string;
+      is_internal: boolean;
+      created_at: string;
+    }>;
+    activities: Array<{
+      id: string;
+      actorName: string;
+      action: string;
+      document_version: number;
+      created_at: string;
+    }>;
+    canISignNow: boolean;
+  };
+  currentUserName: string;
+  canManage: boolean;
+  canDelete: boolean;
+  canApprove: boolean;
+}
+
+export function DocumentDetailClient({
+  detail,
+  currentUserName,
+  canManage,
+  canDelete,
+  canApprove,
+}: DocumentDetailClientProps) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [commentBody, setCommentBody] = useState('');
+  const [isInternalNote, setIsInternalNote] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+  const [confirmAction, setConfirmAction] = useState<'cancel' | 'archive' | null>(null);
+
+  const doc = detail.document;
+
+  useEffect(() => {
+    void markDocumentViewedAction(doc.id);
+  }, [doc.id]);
+
+  function handleSign(payload: Parameters<typeof signDocumentAction>[0] extends infer P ? Omit<P, 'documentId'> : never) {
+    setError(null);
+    setNotice(null);
+    startTransition(async () => {
+      const res = await signDocumentAction({ documentId: doc.id, ...payload });
+      if (!res.ok) {
+        setError(res.error.message);
+        return;
+      }
+      setNotice(
+        res.data.completed
+          ? 'Document signed and finalized! Executed PDF is ready for download.'
+          : 'Signature recorded. Waiting for remaining signatories.',
+      );
+      router.refresh();
+    });
+  }
+
+  function handleReview(decision: 'approve' | 'reject') {
+    setError(null);
+    setNotice(null);
+    startTransition(async () => {
+      const res = await reviewSignatoryAction({
+        documentId: doc.id,
+        decision,
+        reason: rejectReason.trim() || null,
+      });
+      if (!res.ok) {
+        setError(res.error.message);
+        return;
+      }
+      setNotice(decision === 'approve' ? 'Document approved.' : 'Document rejected.');
+      router.refresh();
+    });
+  }
+
+  function handleReminder() {
+    setError(null);
+    setNotice(null);
+    startTransition(async () => {
+      const res = await sendDocumentReminderAction(doc.id);
+      if (!res.ok) {
+        setError(res.error.message);
+        return;
+      }
+      setNotice(`Sent reminder notifications to ${res.data.reminded} pending signatory(ies).`);
+      router.refresh();
+    });
+  }
+
+  function handleComment(e: React.FormEvent) {
+    e.preventDefault();
+    if (!commentBody.trim()) return;
+    setError(null);
+    startTransition(async () => {
+      const res = await addDocumentCommentAction({
+        documentId: doc.id,
+        body: commentBody.trim(),
+        isInternal: isInternalNote,
+      });
+      if (!res.ok) {
+        setError(res.error.message);
+        return;
+      }
+      setCommentBody('');
+      router.refresh();
+    });
+  }
+
+  function handleCancelOrArchive() {
+    if (!confirmAction) return;
+    const action = confirmAction;
+    startTransition(async () => {
+      const res = await cancelOrArchiveDocumentAction(doc.id, action);
+      if (!res.ok) {
+        setError(res.error.message);
+        return;
+      }
+      setConfirmAction(null);
+      setNotice(action === 'cancel' ? 'Document cancelled.' : 'Document archived.');
+      router.refresh();
+    });
+  }
+
+  const activePdfUrl = detail.completedPdfUrl ?? detail.pdfPreviewUrl;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/documents">
+                <ArrowLeft className="size-3.5" />
+                Documents
+              </Link>
+            </Button>
+            <Badge variant="outline">{doc.reference_number}</Badge>
+            <Badge variant="secondary">
+              {DOCUMENT_CATEGORY_LABELS[doc.category as DocumentCategory] ?? doc.category}
+            </Badge>
+            <Badge variant={doc.status === 'completed' ? 'default' : 'outline'}>
+              {DOCUMENT_STATUS_LABELS[doc.status as DocumentStatus] ?? doc.status}
+            </Badge>
+            <Badge variant="outline">v{doc.current_version}</Badge>
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight">{doc.title}</h1>
+          {doc.description ? (
+            <p className="text-sm text-muted-foreground">{doc.description}</p>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {detail.completedPdfUrl ? (
+            <Button asChild size="sm">
+              <a href={detail.completedPdfUrl} target="_blank" rel="noreferrer">
+                <Download className="size-3.5" />
+                Download Signed PDF
+              </a>
+            </Button>
+          ) : detail.pdfPreviewUrl ? (
+            <Button asChild variant="outline" size="sm">
+              <a href={detail.pdfPreviewUrl} target="_blank" rel="noreferrer">
+                <Download className="size-3.5" />
+                Download PDF
+              </a>
+            </Button>
+          ) : null}
+
+          {detail.originalFileUrl && detail.originalFileUrl !== detail.pdfPreviewUrl ? (
+            <Button asChild variant="outline" size="sm">
+              <a href={detail.originalFileUrl} target="_blank" rel="noreferrer">
+                <FileText className="size-3.5" />
+                Original File
+              </a>
+            </Button>
+          ) : null}
+
+          {canManage && !['completed', 'cancelled', 'archived'].includes(doc.status) ? (
+            <Button variant="outline" size="sm" onClick={handleReminder} disabled={isPending}>
+              <Bell className="size-3.5" />
+              Remind
+            </Button>
+          ) : null}
+
+          {canDelete && !['cancelled', 'archived'].includes(doc.status) ? (
+            <>
+              {doc.status !== 'completed' ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setConfirmAction('cancel')}
+                  disabled={isPending}
+                >
+                  <XCircle className="size-3.5" />
+                  Cancel
+                </Button>
+              ) : null}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setConfirmAction('archive')}
+                disabled={isPending}
+              >
+                <Archive className="size-3.5" />
+                Archive
+              </Button>
+            </>
+          ) : null}
+        </div>
+      </div>
+
+      {error ? (
+        <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          {error}
+        </div>
+      ) : null}
+      {notice ? (
+        <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">
+          {notice}
+        </div>
+      ) : null}
+
+      <div className="grid gap-6 lg:grid-cols-12">
+        <div className="space-y-6 lg:col-span-8">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Document Preview</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {activePdfUrl ? (
+                <iframe
+                  src={activePdfUrl}
+                  title={doc.title}
+                  className="h-[620px] w-full rounded-lg border bg-white"
+                />
+              ) : detail.latestVersion?.rendered_body ? (
+                <div className="prose prose-sm max-w-none whitespace-pre-wrap rounded-lg border bg-muted/20 p-5">
+                  {detail.latestVersion.rendered_body}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">No preview available.</p>
+              )}
+              {doc.completed_sha256 ? (
+                <p className="mt-2 font-mono text-[11px] text-muted-foreground">
+                  Executed PDF SHA-256: {doc.completed_sha256}
+                </p>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          {detail.canISignNow ? (
+            <Card className="border-primary/40">
+              <CardHeader>
+                <CardTitle className="text-base">Your Electronic Signature</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <SignaturePad
+                  defaultName={currentUserName}
+                  requiresAcknowledgment={doc.requires_acknowledgment}
+                  pending={isPending}
+                  onSubmit={handleSign}
+                />
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {doc.allow_comments ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <MessageSquare className="size-4" />
+                  Comments & Clarifications
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {detail.comments.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">No comments yet.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {detail.comments.map((c) => (
+                      <div key={c.id} className="rounded-lg border p-3 text-sm">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <UserAvatar name={c.authorName} src={c.avatarUrl} size="sm" />
+                            <span className="font-medium">{c.authorName}</span>
+                            {c.is_internal ? <Badge variant="secondary">Internal HR</Badge> : null}
+                          </div>
+                          <span className="text-xs text-muted-foreground">
+                            {new Date(c.created_at).toLocaleString()}
+                          </span>
+                        </div>
+                        <p className="mt-2 text-sm">{c.body}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <form onSubmit={handleComment} className="space-y-2">
+                  <Input
+                    value={commentBody}
+                    onChange={(e) => setCommentBody(e.target.value)}
+                    placeholder="Ask a clarification question or add a note..."
+                    disabled={isPending}
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    {canManage ? (
+                      <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <input
+                          type="checkbox"
+                          checked={isInternalNote}
+                          onChange={(e) => setIsInternalNote(e.target.checked)}
+                        />
+                        Internal HR note (hidden from employee)
+                      </label>
+                    ) : (
+                      <span />
+                    )}
+                    <Button type="submit" size="sm" variant="outline" disabled={isPending}>
+                      Post Comment
+                    </Button>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
+          ) : null}
+        </div>
+
+        <div className="space-y-6 lg:col-span-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Signing Workflow</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {detail.signatories.map((s) => (
+                <div
+                  key={s.id}
+                  className="flex items-center justify-between gap-2 rounded-lg border p-2.5 text-xs"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted font-semibold">
+                      {s.signing_order}
+                    </span>
+                    <UserAvatar name={s.userName} src={s.avatarUrl} size="sm" />
+                    <div className="min-w-0">
+                      <div className="truncate font-medium">{s.userName}</div>
+                      <div className="text-muted-foreground">
+                        {SIGNATORY_ROLE_LABELS[s.signatory_role as SignatoryRole] ?? s.signatory_role}
+                      </div>
+                    </div>
+                  </div>
+                  <Badge variant={s.status === 'signed' || s.status === 'approved' ? 'default' : 'outline'}>
+                    {s.status}
+                  </Badge>
+                </div>
+              ))}
+
+              {canApprove && !['completed', 'cancelled', 'archived'].includes(doc.status) ? (
+                <div className="space-y-2 border-t pt-3">
+                  <Input
+                    value={rejectReason}
+                    onChange={(e) => setRejectReason(e.target.value)}
+                    placeholder="Rejection reason (optional)"
+                    className="h-8 text-xs"
+                  />
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => handleReview('approve')}
+                      disabled={isPending}
+                    >
+                      <CheckCircle2 className="size-3.5" />
+                      Approve
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      className="flex-1"
+                      onClick={() => handleReview('reject')}
+                      disabled={isPending}
+                    >
+                      <ShieldAlert className="size-3.5" />
+                      Reject
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <History className="size-4" />
+                Immutable Audit Trail
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
+              {detail.activities.map((a) => (
+                <div key={a.id} className="border-l-2 border-border pl-3 text-xs">
+                  <div className="font-medium">
+                    {a.action.replace(/_/g, ' ')} (v{a.document_version})
+                  </div>
+                  <div className="text-muted-foreground">
+                    {a.actorName} · {new Date(a.created_at).toLocaleString()}
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        onOpenChange={(open) => {
+          if (!open) setConfirmAction(null);
+        }}
+        title={confirmAction === 'cancel' ? 'Cancel document?' : 'Archive document?'}
+        description="This action will be permanently recorded in the document audit trail."
+        confirmLabel={confirmAction === 'cancel' ? 'Cancel Document' : 'Archive'}
+        destructive={confirmAction === 'cancel'}
+        pending={isPending}
+        onConfirm={handleCancelOrArchive}
+      />
+    </div>
+  );
+}

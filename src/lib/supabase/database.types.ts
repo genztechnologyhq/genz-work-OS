@@ -1382,6 +1382,359 @@ export type Database = {
         };
         Relationships: [];
       };
+      document_templates: {
+        Row: {
+          id: string;
+          org_id: string;
+          created_by: string;
+          title: string;
+          description: string | null;
+          category: string;
+          content_markdown: string;
+          placeholders: Json;
+          version: number;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          created_by: string;
+          title: string;
+          description?: string | null;
+          category: string;
+          content_markdown: string;
+          placeholders?: Json;
+          version?: number;
+          is_active?: boolean;
+        };
+        Update: {
+          title?: string;
+          description?: string | null;
+          category?: string;
+          content_markdown?: string;
+          placeholders?: Json;
+          version?: number;
+          is_active?: boolean;
+        };
+        Relationships: [];
+      };
+      documents: {
+        Row: {
+          id: string;
+          org_id: string;
+          template_id: string | null;
+          reference_number: string;
+          title: string;
+          description: string | null;
+          category: string;
+          status: string;
+          current_version: number;
+          source_type: string;
+          department: string | null;
+          requires_acknowledgment: boolean;
+          allow_comments: boolean;
+          requires_company_rep: boolean;
+          signing_order_enforced: boolean;
+          due_at: string | null;
+          expires_at: string | null;
+          completed_at: string | null;
+          completed_file_path: string | null;
+          completed_sha256: string | null;
+          created_by: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          template_id?: string | null;
+          reference_number: string;
+          title: string;
+          description?: string | null;
+          category: string;
+          status?: string;
+          current_version?: number;
+          source_type?: string;
+          department?: string | null;
+          requires_acknowledgment?: boolean;
+          allow_comments?: boolean;
+          requires_company_rep?: boolean;
+          signing_order_enforced?: boolean;
+          due_at?: string | null;
+          expires_at?: string | null;
+          completed_at?: string | null;
+          completed_file_path?: string | null;
+          completed_sha256?: string | null;
+          created_by: string;
+        };
+        Update: {
+          title?: string;
+          description?: string | null;
+          category?: string;
+          status?: string;
+          current_version?: number;
+          source_type?: string;
+          department?: string | null;
+          due_at?: string | null;
+          expires_at?: string | null;
+          completed_at?: string | null;
+          completed_file_path?: string | null;
+          completed_sha256?: string | null;
+        };
+        Relationships: [];
+      };
+      document_versions: {
+        Row: {
+          id: string;
+          org_id: string;
+          document_id: string;
+          version_number: number;
+          file_path: string | null;
+          file_name: string | null;
+          mime_type: string | null;
+          file_size_bytes: number | null;
+          sha256_hash: string | null;
+          original_file_path: string | null;
+          original_mime_type: string | null;
+          rendered_body: string | null;
+          created_by: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          document_id: string;
+          version_number: number;
+          file_path?: string | null;
+          file_name?: string | null;
+          mime_type?: string | null;
+          file_size_bytes?: number | null;
+          sha256_hash?: string | null;
+          original_file_path?: string | null;
+          original_mime_type?: string | null;
+          rendered_body?: string | null;
+          created_by: string;
+        };
+        Update: never;
+        Relationships: [];
+      };
+      document_assignments: {
+        Row: {
+          id: string;
+          org_id: string;
+          document_id: string;
+          assigned_to_user_id: string | null;
+          assigned_department: string | null;
+          assigned_by: string;
+          due_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          document_id: string;
+          assigned_to_user_id?: string | null;
+          assigned_department?: string | null;
+          assigned_by: string;
+          due_at?: string | null;
+        };
+        Update: never;
+        Relationships: [];
+      };
+      document_signatories: {
+        Row: {
+          id: string;
+          org_id: string;
+          document_id: string;
+          user_id: string;
+          signatory_role: string;
+          signing_order: number;
+          is_required: boolean;
+          requires_approval: boolean;
+          status: string;
+          due_at: string | null;
+          viewed_at: string | null;
+          signed_at: string | null;
+          approved_at: string | null;
+          rejected_at: string | null;
+          rejection_reason: string | null;
+          reminded_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          document_id: string;
+          user_id: string;
+          signatory_role?: string;
+          signing_order?: number;
+          is_required?: boolean;
+          requires_approval?: boolean;
+          status?: string;
+          due_at?: string | null;
+        };
+        Update: {
+          status?: string;
+          viewed_at?: string | null;
+          signed_at?: string | null;
+          approved_at?: string | null;
+          rejected_at?: string | null;
+          rejection_reason?: string | null;
+          reminded_at?: string | null;
+        };
+        Relationships: [];
+      };
+      document_signature_fields: {
+        Row: {
+          id: string;
+          org_id: string;
+          document_id: string;
+          signatory_role: string;
+          field_type: string;
+          page_number: number;
+          x_pct: number;
+          y_pct: number;
+          width_pct: number;
+          height_pct: number;
+          label: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          document_id: string;
+          signatory_role?: string;
+          field_type?: string;
+          page_number?: number;
+          x_pct?: number;
+          y_pct?: number;
+          width_pct?: number;
+          height_pct?: number;
+          label?: string | null;
+        };
+        Update: {
+          page_number?: number;
+          x_pct?: number;
+          y_pct?: number;
+          width_pct?: number;
+          height_pct?: number;
+          label?: string | null;
+        };
+        Relationships: [];
+      };
+      document_signatures: {
+        Row: {
+          id: string;
+          org_id: string;
+          document_id: string;
+          signatory_id: string;
+          user_id: string;
+          document_version: number;
+          method: string;
+          signature_image_path: string | null;
+          typed_name: string | null;
+          initials: string | null;
+          consent_accepted: boolean;
+          consent_text: string;
+          document_sha256: string;
+          user_agent: string | null;
+          signed_at: string;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          document_id: string;
+          signatory_id: string;
+          user_id: string;
+          document_version: number;
+          method: string;
+          signature_image_path?: string | null;
+          typed_name?: string | null;
+          initials?: string | null;
+          consent_accepted?: boolean;
+          consent_text: string;
+          document_sha256: string;
+          user_agent?: string | null;
+        };
+        Update: never;
+        Relationships: [];
+      };
+      document_comments: {
+        Row: {
+          id: string;
+          org_id: string;
+          document_id: string;
+          author_id: string;
+          body: string;
+          is_internal: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          document_id: string;
+          author_id: string;
+          body: string;
+          is_internal?: boolean;
+        };
+        Update: never;
+        Relationships: [];
+      };
+      document_activities: {
+        Row: {
+          id: string;
+          org_id: string;
+          document_id: string;
+          actor_id: string | null;
+          action: string;
+          document_version: number;
+          metadata: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          document_id: string;
+          actor_id?: string | null;
+          action: string;
+          document_version?: number;
+          metadata?: Json;
+        };
+        Update: never;
+        Relationships: [];
+      };
+      onboarding_document_rules: {
+        Row: {
+          id: string;
+          org_id: string;
+          template_id: string;
+          title: string;
+          due_days: number;
+          requires_company_rep: boolean;
+          is_active: boolean;
+          created_by: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          org_id: string;
+          template_id: string;
+          title: string;
+          due_days?: number;
+          requires_company_rep?: boolean;
+          is_active?: boolean;
+          created_by: string;
+        };
+        Update: {
+          is_active?: boolean;
+          due_days?: number;
+          requires_company_rep?: boolean;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {

@@ -342,6 +342,23 @@ export function canManageAnnouncements(actor: RoleActor | null | undefined): boo
   return isActive(actor) && actor.role === 'founder_admin';
 }
 
+export function canManageDocuments(actor: RoleActor | null | undefined): boolean {
+  return isActive(actor) && (actor.role === 'founder_admin' || actor.role === 'product_manager');
+}
+
+export function canDeleteDocuments(actor: RoleActor | null | undefined): boolean {
+  return isActive(actor) && actor.role === 'founder_admin';
+}
+
+export function canApproveDocuments(actor: RoleActor | null | undefined): boolean {
+  return (
+    isActive(actor) &&
+    (actor.role === 'founder_admin' ||
+      actor.role === 'product_manager' ||
+      actor.role === 'project_lead')
+  );
+}
+
 export function canViewAuditLogs(actor: RoleActor | null | undefined): boolean {
   return isActive(actor) && actor.role === 'founder_admin';
 }

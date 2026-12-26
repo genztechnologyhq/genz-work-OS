@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, Calendar, Mail, MapPin, Pencil } from 'lucide-react';
+import { ArrowLeft, Calendar, FileSignature, Mail, MapPin, Pencil } from 'lucide-react';
 
 import { PageHeader } from '@/components/shared/page-header';
 import { MemberStatusBadge, RoleBadge } from '@/components/shared/role-badge';
@@ -9,8 +9,15 @@ import { UserAvatar } from '@/components/shared/user-avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { getEmployeeDocumentVault } from '@/features/documents/queries';
+import {
+  DOCUMENT_CATEGORY_LABELS,
+  DOCUMENT_STATUS_LABELS,
+  type DocumentCategory,
+  type DocumentStatus,
+} from '@/features/documents/schemas';
 import { getTeamMemberById } from '@/features/organization/queries';
-import { ORG_ROLE_LABELS, SKILL_PROFICIENCY_LABELS } from '@/lib/auth/permissions';
+import { canManageDocuments, ORG_ROLE_LABELS, SKILL_PROFICIENCY_LABELS } from '@/lib/auth/permissions';
 import { formatDateInOrgZone } from '@/lib/dates';
 import { requireActiveMember } from '@/lib/auth/session';
 
@@ -30,6 +37,10 @@ export default async function TeamMemberProfilePage({
   if (!result) notFound();
   const { member, managerName, mentorName } = result;
   const isSelf = member.userId === ctx.userId;
+  const canViewVault = isSelf || canManageDocuments(ctx.membership);
+  const vaultDocs = canViewVault
+    ? await getEmployeeDocumentVault(ctx.organization.id, member.userId)
+    : [];
 
   const coreSkills = member.skills.filter((s) => !s.isInterest);
   const interests = member.skills.filter((s) => s.isInterest);
@@ -184,6 +195,48 @@ export default async function TeamMemberProfilePage({
               )}
             </CardContent>
           </Card>
+
+          {canViewVault ? (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <FileSignature className="size-4 text-primary" />
+                  Document Vault
+                </CardTitle>
+                <Link href="/documents" className="text-genz-accent text-xs font-medium hover:underline">
+                  All Documents
+                </Link>
+              </CardHeader>
+              <CardContent>
+                {vaultDocs.length === 0 ? (
+                  <p className="text-muted-foreground text-sm">
+                    No agreements or documents assigned yet.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {vaultDocs.map((vd) => (
+                      <Link
+                        key={vd.id}
+                        href={`/documents/${vd.id}`}
+                        className="hover:bg-muted/40 flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm transition-colors"
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate font-medium">{vd.title}</div>
+                          <div className="text-muted-foreground text-xs">
+                            {DOCUMENT_CATEGORY_LABELS[vd.category as DocumentCategory] ?? vd.category}{' '}
+                            · {vd.reference_number}
+                          </div>
+                        </div>
+                        <Badge variant={vd.status === 'completed' ? 'default' : 'outline'}>
+                          {DOCUMENT_STATUS_LABELS[vd.status as DocumentStatus] ?? vd.status}
+                        </Badge>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ) : null}
         </div>
       </div>
     </div>

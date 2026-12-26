@@ -3,6 +3,7 @@ import {
   Activity,
   BookOpen,
   Briefcase,
+  FileSignature,
   FolderKanban,
   Home,
   Megaphone,
@@ -46,6 +47,7 @@ export const WORKSPACE_NAV_ITEMS: readonly NavItem[] = [
 
 export const TEAM_AND_MANAGE_ITEMS: readonly NavItem[] = [
   { label: 'Announcements', href: '/announcements', icon: Megaphone, matchPrefixes: ['/announcements'] },
+  { label: 'Documents', href: '/documents', icon: FileSignature, matchPrefixes: ['/documents'] },
   { label: 'Team', href: '/team', icon: Users, matchPrefixes: ['/team'] },
   { label: 'Performance', href: '/performance', icon: TrendingUp, matchPrefixes: ['/performance'] },
 ] as const;
