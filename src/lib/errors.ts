@@ -25,7 +25,7 @@ export function fail<T>(
 }
 
 export function mapPostgresError<T>(
-  error: { code?: string; message?: string } | null,
+  error: { code?: string; message?: string; details?: string; hint?: string } | null,
 ): ActionResult<T> {
   if (!error) {
     return fail('INTERNAL', 'An unexpected error occurred.');
@@ -39,10 +39,21 @@ export function mapPostgresError<T>(
     case '22P02':
       return fail('VALIDATION', 'One or more values are invalid.');
     case '42501':
+      console.error('[mapPostgresError:42501]', {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      });
       return fail('FORBIDDEN', 'You do not have permission to perform this action.');
     case 'P0001':
       return fail('CONFLICT', error.message ?? 'Operation violated an organization safeguard.');
     default:
+      console.error('[mapPostgresError]', {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+      });
       return fail('INTERNAL', 'Something went wrong while saving your changes. Please try again.');
   }
 }

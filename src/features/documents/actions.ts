@@ -160,44 +160,42 @@ export async function createInternalDocumentAction(
         ? 'assigned'
         : 'draft';
 
-  const { data: doc, error } = await supabase
-    .from('documents')
-    .insert({
-      org_id: ctx.organization.id,
-      template_id: parsed.data.templateId || null,
-      reference_number: ref,
-      title: parsed.data.title,
-      description: parsed.data.description || null,
-      category: parsed.data.category,
-      status,
-      source_type: 'internal',
-      department: parsed.data.department || null,
-      requires_acknowledgment: parsed.data.requiresAcknowledgment,
-      allow_comments: parsed.data.allowComments,
-      requires_company_rep: parsed.data.requiresCompanyRep,
-      signing_order_enforced: parsed.data.signingOrderEnforced,
-      due_at: parsed.data.dueAt || null,
-      expires_at: parsed.data.expiresAt || null,
-      created_by: ctx.userId,
-    })
-    .select('id')
-    .single();
+  const docId = crypto.randomUUID();
+  const { error } = await supabase.from('documents').insert({
+    id: docId,
+    org_id: ctx.organization.id,
+    template_id: parsed.data.templateId || null,
+    reference_number: ref,
+    title: parsed.data.title,
+    description: parsed.data.description || null,
+    category: parsed.data.category,
+    status,
+    source_type: 'internal',
+    department: parsed.data.department || null,
+    requires_acknowledgment: parsed.data.requiresAcknowledgment,
+    allow_comments: parsed.data.allowComments,
+    requires_company_rep: parsed.data.requiresCompanyRep,
+    signing_order_enforced: parsed.data.signingOrderEnforced,
+    due_at: parsed.data.dueAt || null,
+    expires_at: parsed.data.expiresAt || null,
+    created_by: ctx.userId,
+  });
 
-  if (error || !doc) return mapPostgresError(error);
+  if (error) return mapPostgresError(error);
 
-  const filePath = `${ctx.organization.id}/${doc.id}/v1-${sanitizeFileName(parsed.data.title)}.pdf`;
+  const filePath = `${ctx.organization.id}/${docId}/v1-${sanitizeFileName(parsed.data.title)}.pdf`;
   const { error: uploadErr } = await supabase.storage
     .from('documents-vault')
     .upload(filePath, pdfBytes, { contentType: PDF_MIME, upsert: false });
 
   if (uploadErr) {
-    await supabase.from('documents').delete().eq('id', doc.id);
+    await supabase.from('documents').delete().eq('id', docId);
     return fail('INTERNAL', `Storage upload failed: ${uploadErr.message}`);
   }
 
-  await supabase.from('document_versions').insert({
+  const { error: verErr } = await supabase.from('document_versions').insert({
     org_id: ctx.organization.id,
-    document_id: doc.id,
+    document_id: docId,
     version_number: 1,
     file_path: filePath,
     file_name: `${ref}.pdf`,
@@ -208,11 +206,17 @@ export async function createInternalDocumentAction(
     created_by: ctx.userId,
   });
 
+  if (verErr) {
+    await supabase.storage.from('documents-vault').remove([filePath]);
+    await supabase.from('documents').delete().eq('id', docId);
+    return mapPostgresError(verErr);
+  }
+
   if (parsed.data.fields.length > 0) {
-    await supabase.from('document_signature_fields').insert(
+    const { error: fieldsErr } = await supabase.from('document_signature_fields').insert(
       parsed.data.fields.map((f) => ({
         org_id: ctx.organization.id,
-        document_id: doc.id,
+        document_id: docId,
         signatory_role: f.signatoryRole,
         field_type: f.fieldType,
         page_number: f.pageNumber,
@@ -223,24 +227,34 @@ export async function createInternalDocumentAction(
         label: f.label || null,
       })),
     );
+    if (fieldsErr) {
+      await supabase.storage.from('documents-vault').remove([filePath]);
+      await supabase.from('documents').delete().eq('id', docId);
+      return mapPostgresError(fieldsErr);
+    }
   }
 
   if (parsed.data.signatories.length > 0) {
-    await supabase.from('document_assignments').insert(
+    const { error: assignErr } = await supabase.from('document_assignments').insert(
       parsed.data.signatories.map((s) => ({
         org_id: ctx.organization.id,
-        document_id: doc.id,
+        document_id: docId,
         assigned_to_user_id: s.userId,
         assigned_department: parsed.data.department || null,
         assigned_by: ctx.userId,
         due_at: s.dueAt || parsed.data.dueAt || null,
       })),
     );
+    if (assignErr) {
+      await supabase.storage.from('documents-vault').remove([filePath]);
+      await supabase.from('documents').delete().eq('id', docId);
+      return mapPostgresError(assignErr);
+    }
 
-    await supabase.from('document_signatories').insert(
+    const { error: sigErr } = await supabase.from('document_signatories').insert(
       parsed.data.signatories.map((s) => ({
         org_id: ctx.organization.id,
-        document_id: doc.id,
+        document_id: docId,
         user_id: s.userId,
         signatory_role: s.signatoryRole,
         signing_order: s.signingOrder,
@@ -249,19 +263,25 @@ export async function createInternalDocumentAction(
         due_at: s.dueAt || parsed.data.dueAt || null,
       })),
     );
+    if (sigErr) {
+      await supabase.storage.from('documents-vault').remove([filePath]);
+      await supabase.from('documents').delete().eq('id', docId);
+      return mapPostgresError(sigErr);
+    }
   }
 
-  await supabase.from('document_activities').insert({
+  const { error: actErr } = await supabase.from('document_activities').insert({
     org_id: ctx.organization.id,
-    document_id: doc.id,
+    document_id: docId,
     actor_id: ctx.userId,
     action: 'document_created_internal',
     document_version: 1,
     metadata: { reference_number: ref, sha256 },
   });
+  if (actErr) return mapPostgresError(actErr);
 
   revalidatePath('/documents');
-  return ok({ id: doc.id });
+  return ok({ id: docId });
 }
 
 export async function uploadExternalDocumentAction(
@@ -307,27 +327,25 @@ export async function uploadExternalDocumentAction(
   const supabase = await createServerSupabaseClient();
   const status = signatories.length > 0 ? 'pending_signature' : 'draft';
 
-  const { data: doc, error } = await supabase
-    .from('documents')
-    .insert({
-      org_id: ctx.organization.id,
-      reference_number: ref,
-      title,
-      description,
-      category,
-      status,
-      source_type: 'upload',
-      department,
-      due_at: dueAt,
-      created_by: ctx.userId,
-    })
-    .select('id')
-    .single();
+  const docId = crypto.randomUUID();
+  const { error } = await supabase.from('documents').insert({
+    id: docId,
+    org_id: ctx.organization.id,
+    reference_number: ref,
+    title,
+    description,
+    category,
+    status,
+    source_type: 'upload',
+    department,
+    due_at: dueAt,
+    created_by: ctx.userId,
+  });
 
-  if (error || !doc) return mapPostgresError(error);
+  if (error) return mapPostgresError(error);
 
   const safeName = sanitizeFileName(file.name);
-  const origPath = `${ctx.organization.id}/${doc.id}/v1-orig-${safeName}`;
+  const origPath = `${ctx.organization.id}/${docId}/v1-orig-${safeName}`;
   const origMime = detected === 'pdf' ? PDF_MIME : DOCX_MIME;
 
   const { error: origErr } = await supabase.storage
@@ -335,12 +353,13 @@ export async function uploadExternalDocumentAction(
     .upload(origPath, rawBytes, { contentType: origMime, upsert: false });
 
   if (origErr) {
-    await supabase.from('documents').delete().eq('id', doc.id);
+    await supabase.from('documents').delete().eq('id', docId);
     return fail('INTERNAL', `Storage upload failed: ${origErr.message}`);
   }
 
   let pdfBytes: Uint8Array = rawBytes;
   let pdfPath = origPath;
+  const uploadedPaths = [origPath];
   if (detected === 'docx') {
     pdfBytes = await convertDocxToPdf({
       title,
@@ -349,17 +368,23 @@ export async function uploadExternalDocumentAction(
       companyName: ctx.organization.name,
       docxBytes: rawBytes,
     });
-    pdfPath = `${ctx.organization.id}/${doc.id}/v1-converted.pdf`;
-    await supabase.storage
+    pdfPath = `${ctx.organization.id}/${docId}/v1-converted.pdf`;
+    const { error: pdfErr } = await supabase.storage
       .from('documents-vault')
       .upload(pdfPath, pdfBytes, { contentType: PDF_MIME, upsert: false });
+    if (pdfErr) {
+      await supabase.storage.from('documents-vault').remove(uploadedPaths);
+      await supabase.from('documents').delete().eq('id', docId);
+      return fail('INTERNAL', `Converted PDF upload failed: ${pdfErr.message}`);
+    }
+    uploadedPaths.push(pdfPath);
   }
 
   const sha256 = computeSha256(pdfBytes);
 
-  await supabase.from('document_versions').insert({
+  const { error: verErr } = await supabase.from('document_versions').insert({
     org_id: ctx.organization.id,
-    document_id: doc.id,
+    document_id: docId,
     version_number: 1,
     file_path: pdfPath,
     file_name: `${ref}.pdf`,
@@ -370,12 +395,17 @@ export async function uploadExternalDocumentAction(
     original_mime_type: origMime,
     created_by: ctx.userId,
   });
+  if (verErr) {
+    await supabase.storage.from('documents-vault').remove(uploadedPaths);
+    await supabase.from('documents').delete().eq('id', docId);
+    return mapPostgresError(verErr);
+  }
 
   if (fields.length > 0) {
-    await supabase.from('document_signature_fields').insert(
+    const { error: fieldsErr } = await supabase.from('document_signature_fields').insert(
       fields.map((f) => ({
         org_id: ctx.organization.id,
-        document_id: doc.id,
+        document_id: docId,
         signatory_role: f.signatoryRole,
         field_type: f.fieldType,
         page_number: f.pageNumber,
@@ -386,23 +416,34 @@ export async function uploadExternalDocumentAction(
         label: f.label || null,
       })),
     );
+    if (fieldsErr) {
+      await supabase.storage.from('documents-vault').remove(uploadedPaths);
+      await supabase.from('documents').delete().eq('id', docId);
+      return mapPostgresError(fieldsErr);
+    }
   }
 
   if (signatories.length > 0) {
-    await supabase.from('document_assignments').insert(
+    const { error: assignErr } = await supabase.from('document_assignments').insert(
       signatories.map((s) => ({
         org_id: ctx.organization.id,
-        document_id: doc.id,
+        document_id: docId,
         assigned_to_user_id: s.userId,
         assigned_department: department,
         assigned_by: ctx.userId,
         due_at: s.dueAt || dueAt,
       })),
     );
-    await supabase.from('document_signatories').insert(
+    if (assignErr) {
+      await supabase.storage.from('documents-vault').remove(uploadedPaths);
+      await supabase.from('documents').delete().eq('id', docId);
+      return mapPostgresError(assignErr);
+    }
+
+    const { error: sigErr } = await supabase.from('document_signatories').insert(
       signatories.map((s) => ({
         org_id: ctx.organization.id,
-        document_id: doc.id,
+        document_id: docId,
         user_id: s.userId,
         signatory_role: s.signatoryRole,
         signing_order: s.signingOrder,
@@ -411,19 +452,25 @@ export async function uploadExternalDocumentAction(
         due_at: s.dueAt || dueAt,
       })),
     );
+    if (sigErr) {
+      await supabase.storage.from('documents-vault').remove(uploadedPaths);
+      await supabase.from('documents').delete().eq('id', docId);
+      return mapPostgresError(sigErr);
+    }
   }
 
-  await supabase.from('document_activities').insert({
+  const { error: actErr } = await supabase.from('document_activities').insert({
     org_id: ctx.organization.id,
-    document_id: doc.id,
+    document_id: docId,
     actor_id: ctx.userId,
     action: 'document_uploaded_external',
     document_version: 1,
     metadata: { format: detected, original_name: safeName, sha256 },
   });
+  if (actErr) return mapPostgresError(actErr);
 
   revalidatePath('/documents');
-  return ok({ id: doc.id });
+  return ok({ id: docId });
 }
 
 export async function assignDocumentAction(
@@ -440,7 +487,7 @@ export async function assignDocumentAction(
   }
 
   const supabase = await createServerSupabaseClient();
-  await supabase.from('document_assignments').insert(
+  const { error: assignErr } = await supabase.from('document_assignments').insert(
     parsed.data.signatories.map((s) => ({
       org_id: ctx.organization.id,
       document_id: parsed.data.documentId,
@@ -450,8 +497,9 @@ export async function assignDocumentAction(
       due_at: s.dueAt || parsed.data.dueAt || null,
     })),
   );
+  if (assignErr) return mapPostgresError(assignErr);
 
-  await supabase.from('document_signatories').upsert(
+  const { error: sigErr } = await supabase.from('document_signatories').upsert(
     parsed.data.signatories.map((s) => ({
       org_id: ctx.organization.id,
       document_id: parsed.data.documentId,
@@ -464,20 +512,23 @@ export async function assignDocumentAction(
     })),
     { onConflict: 'document_id,user_id,signatory_role' },
   );
+  if (sigErr) return mapPostgresError(sigErr);
 
-  await supabase
+  const { error: docErr } = await supabase
     .from('documents')
     .update({ status: 'pending_signature', due_at: parsed.data.dueAt || null })
     .eq('id', parsed.data.documentId)
     .eq('org_id', ctx.organization.id);
+  if (docErr) return mapPostgresError(docErr);
 
-  await supabase.from('document_activities').insert({
+  const { error: actErr } = await supabase.from('document_activities').insert({
     org_id: ctx.organization.id,
     document_id: parsed.data.documentId,
     actor_id: ctx.userId,
     action: 'document_assigned',
     metadata: { count: parsed.data.signatories.length },
   });
+  if (actErr) return mapPostgresError(actErr);
 
   revalidatePath(`/documents/${parsed.data.documentId}`);
   revalidatePath('/documents');
