@@ -321,7 +321,7 @@ export function AnnouncementsClient({
                   />
                   <span className="font-medium text-foreground">{item.author.name}</span>
                   <span>·</span>
-                  <span>{new Date(item.createdAt).toLocaleString()}</span>
+                  <span suppressHydrationWarning>{new Date(item.createdAt).toLocaleString()}</span>
                 </div>
               </CardContent>
             </Card>

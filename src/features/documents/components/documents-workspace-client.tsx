@@ -629,7 +629,11 @@ export function DocumentsWorkspaceClient({
                         <div>
                           Signed: {d.signedCount} of {d.signatoryCount}
                         </div>
-                        {d.dueAt ? <div>Due {new Date(d.dueAt).toLocaleDateString()}</div> : null}
+                        {d.dueAt ? (
+                          <div suppressHydrationWarning>
+                            Due {new Date(d.dueAt).toLocaleDateString()}
+                          </div>
+                        ) : null}
                       </div>
                     </CardContent>
                   </Card>

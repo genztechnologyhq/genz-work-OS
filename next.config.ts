@@ -22,11 +22,20 @@ const connectSrc = [
   .join(' ');
 
 const imgSrc = ["'self'", 'data:', 'blob:', supabaseOrigin].filter(Boolean).join(' ');
+const frameSrc = [
+  "'self'",
+  'blob:',
+  supabaseOrigin,
+  isDev ? 'http://localhost:* http://127.0.0.1:*' : '',
+]
+  .filter(Boolean)
+  .join(' ');
 
 const csp = [
   "default-src 'self'",
   "base-uri 'self'",
   "frame-ancestors 'none'",
+  `frame-src ${frameSrc}`,
   "object-src 'none'",
   "form-action 'self'",
   `img-src ${imgSrc}`,

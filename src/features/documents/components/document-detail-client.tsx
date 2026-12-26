@@ -392,7 +392,7 @@ export function DocumentDetailClient({
                             <span className="font-medium">{c.authorName}</span>
                             {c.is_internal ? <Badge variant="secondary">Internal HR</Badge> : null}
                           </div>
-                          <span className="text-xs text-muted-foreground">
+                          <span suppressHydrationWarning className="text-xs text-muted-foreground">
                             {new Date(c.created_at).toLocaleString()}
                           </span>
                         </div>
@@ -509,7 +509,7 @@ export function DocumentDetailClient({
                   <div className="font-medium">
                     {a.action.replace(/_/g, ' ')} (v{a.document_version})
                   </div>
-                  <div className="text-muted-foreground">
+                  <div suppressHydrationWarning className="text-muted-foreground">
                     {a.actorName} · {new Date(a.created_at).toLocaleString()}
                   </div>
                 </div>
