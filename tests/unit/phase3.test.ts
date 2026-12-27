@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { saveJournalSchema } from '@/features/journal/schemas';
 import { saveKnowledgeArticleSchema } from '@/features/knowledge/schemas';
 import { publishNoteSchema, savePersonalNoteSchema } from '@/features/notes/schemas';
+import { ALLOWED_ATTACHMENT_MIME_TYPES, isImageMime } from '@/lib/files';
 
 const uid = '11111111-1111-4111-8111-111111111111';
 
@@ -73,5 +74,17 @@ describe('Phase 3 Documentation Zod schemas', () => {
         tags: ['flutter', 'agrix'],
       }).success,
     ).toBe(true);
+  });
+
+  it('allows safe screenshot image MIME types and rejects SVG/HTML', () => {
+    expect(isImageMime('image/png')).toBe(true);
+    expect(isImageMime('image/jpeg')).toBe(true);
+    expect(isImageMime('image/webp')).toBe(true);
+    expect(isImageMime('image/svg+xml')).toBe(false);
+    expect(isImageMime('text/html')).toBe(false);
+    expect((ALLOWED_ATTACHMENT_MIME_TYPES as readonly string[]).includes('image/png')).toBe(true);
+    expect((ALLOWED_ATTACHMENT_MIME_TYPES as readonly string[]).includes('image/svg+xml')).toBe(
+      false,
+    );
   });
 });

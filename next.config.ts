@@ -62,6 +62,11 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  experimental: {
+    serverActions: {
+      bodySizeLimit: '16mb',
+    },
+  },
   async headers() {
     return [
       {

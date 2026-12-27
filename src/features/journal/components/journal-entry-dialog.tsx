@@ -24,7 +24,15 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { saveJournalEntryAction } from '@/features/journal/actions';
+import { WorkImageGallery } from '@/features/journal/components/image-gallery';
+import {
+  extractImageFilesFromClipboard,
+  validateAndBuildPendingImages,
+  WorkImagePicker,
+  type PendingWorkImage,
+} from '@/features/journal/components/work-image-picker';
 import type { JournalEntryItem, JournalTaskOption } from '@/features/journal/queries';
+import { uploadEntityFileAction } from '@/features/projects/actions';
 import { AttachmentsPanel } from '@/features/projects/components/attachments-panel';
 import {
   JOURNAL_ENTRY_TYPE_LABELS,
@@ -82,8 +90,38 @@ export function JournalEntryDialog({
     ),
   );
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'offline'>('idle');
+  const [pendingImages, setPendingImages] = useState<PendingWorkImage[]>([]);
+  const [dragActive, setDragActive] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isDirtyRef = useRef(false);
+  const pendingImagesRef = useRef<PendingWorkImage[]>([]);
+
+  useEffect(() => {
+    pendingImagesRef.current = pendingImages;
+  }, [pendingImages]);
+
+  useEffect(() => {
+    return () => {
+      for (const img of pendingImagesRef.current) {
+        URL.revokeObjectURL(img.previewUrl);
+      }
+    };
+  }, []);
+
+  const addImages = (files: FileList | File[]) => {
+    const added = validateAndBuildPendingImages(files);
+    if (added.length > 0) {
+      setPendingImages((prev) => [...prev, ...added]);
+    }
+  };
+
+  const removeImage = (id: string) => {
+    setPendingImages((prev) => {
+      const target = prev.find((img) => img.id === id);
+      if (target) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((img) => img.id !== id);
+    });
+  };
 
   const filteredTasks = useMemo(() => {
     if (projectId === 'none') return tasks.slice(0, 60);
@@ -170,6 +208,7 @@ export function JournalEntryDialog({
 
   const handleSave = (targetStatus: 'draft' | 'submitted') => {
     if (timerRef.current) clearTimeout(timerRef.current);
+    const imagesToUpload = [...pendingImages];
     startTransition(async () => {
       const result = await saveJournalEntryAction({
         id: savedId,
@@ -192,19 +231,48 @@ export function JournalEntryDialog({
         return;
       }
 
+      let failedCount = 0;
+      if (imagesToUpload.length > 0) {
+        const results = await Promise.all(
+          imagesToUpload.map(async (img) => {
+            const fd = new FormData();
+            fd.set('entityType', 'work_journal');
+            fd.set('entityId', result.data.id);
+            fd.set('file', img.file);
+            return uploadEntityFileAction(fd);
+          }),
+        );
+        failedCount = results.filter((r) => !r.ok).length;
+      }
+
+      for (const img of imagesToUpload) {
+        URL.revokeObjectURL(img.previewUrl);
+      }
+      setPendingImages([]);
+
       try {
         localStorage.removeItem(LOCAL_DRAFT_KEY);
       } catch {
         // ignore
       }
       isDirtyRef.current = false;
-      toast.success(
-        targetStatus === 'draft'
-          ? 'Draft saved privately.'
-          : visibility === 'team'
-            ? 'Shared with the team.'
-            : 'Work logged.',
-      );
+      if (failedCount > 0) {
+        toast.warning(
+          `Saved, but ${failedCount} screenshot${failedCount === 1 ? '' : 's'} failed to upload. Re-open to retry.`,
+        );
+      } else {
+        const shotNote =
+          imagesToUpload.length > 0
+            ? ` (${imagesToUpload.length} screenshot${imagesToUpload.length === 1 ? '' : 's'} attached)`
+            : '';
+        toast.success(
+          targetStatus === 'draft'
+            ? `Draft saved privately${shotNote}.`
+            : visibility === 'team'
+              ? `Shared with the team${shotNote}.`
+              : `Work logged${shotNote}.`,
+        );
+      }
       onOpenChange(false);
       router.refresh();
     });
@@ -237,7 +305,26 @@ export function JournalEntryDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div
+          className={cn(
+            'space-y-4 rounded-xl transition-colors',
+            dragActive && 'bg-genz-accent/5 ring-genz-accent/50 ring-2',
+          )}
+          onDragOver={(e) => {
+            if (e.dataTransfer.types.includes('Files')) {
+              e.preventDefault();
+              setDragActive(true);
+            }
+          }}
+          onDragLeave={() => setDragActive(false)}
+          onDrop={(e) => {
+            if (e.dataTransfer.files?.length) {
+              e.preventDefault();
+              setDragActive(false);
+              addImages(e.dataTransfer.files);
+            }
+          }}
+        >
           {/* Primary single input */}
           <div className="space-y-1.5">
             <Label htmlFor="j-worked" className="sr-only">
@@ -251,10 +338,34 @@ export function JournalEntryDialog({
                 markDirty();
                 setWorkedOn(e.target.value);
               }}
-              placeholder="What did you work on today?"
+              onPaste={(e) => {
+                const pasted = extractImageFilesFromClipboard(e);
+                if (pasted.length > 0) {
+                  e.preventDefault();
+                  addImages(pasted);
+                }
+              }}
+              placeholder="What did you work on today? You can also paste (Ctrl+V) or drop screenshots here."
               className="min-h-28 resize-none text-sm leading-relaxed"
             />
           </div>
+
+          {/* Direct screenshot upload + previews (works before autosave!) */}
+          <WorkImagePicker
+            images={pendingImages}
+            onAddFiles={addImages}
+            onRemove={removeImage}
+            disabled={isPending}
+          />
+
+          {initialEntry?.attachments && initialEntry.attachments.length > 0 ? (
+            <div className="space-y-1">
+              <div className="text-muted-foreground text-[11px] font-medium">
+                Already attached
+              </div>
+              <WorkImageGallery attachments={initialEntry.attachments} compact />
+            </div>
+          ) : null}
 
           {/* Essential context row: Project + Date */}
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-5">

@@ -19,6 +19,14 @@ export type ActivityCommentPreview = {
   createdAt: string;
 };
 
+export type ActivityAttachmentPreview = {
+  id: string;
+  kind: 'file' | 'link';
+  title: string;
+  mimeType: string | null;
+  externalUrl: string | null;
+};
+
 export type ActivityFeedItem = {
   id: string;
   actorId: string | null;
@@ -34,6 +42,7 @@ export type ActivityFeedItem = {
   metadata: Record<string, Json | undefined>;
   createdAt: string;
   href: string | null;
+  attachments: ActivityAttachmentPreview[];
   reactions: ActivityReactionSummary[];
   comments: ActivityCommentPreview[];
 };
@@ -132,6 +141,7 @@ export async function listActivityFeed(
     { data: comments },
     liveJournalsRes,
     liveArticlesRes,
+    journalAttachmentsRes,
   ] = await Promise.all([
     supabase.from('profiles').select('id, full_name, avatar_path'),
     supabase.from('projects').select('id, name, code').eq('org_id', orgId),
@@ -165,7 +175,37 @@ export async function listActivityFeed(
             search_text: string;
           }>,
         }),
+    journalIds.length > 0
+      ? supabase
+          .from('attachments')
+          .select('id, entity_id, kind, title, mime_type, external_url')
+          .eq('entity_type', 'work_journal')
+          .in('entity_id', journalIds)
+          .order('created_at', { ascending: true })
+      : Promise.resolve({
+          data: [] as Array<{
+            id: string;
+            entity_id: string;
+            kind: 'file' | 'link';
+            title: string;
+            mime_type: string | null;
+            external_url: string | null;
+          }>,
+        }),
   ]);
+
+  const attachmentsByJournal = new Map<string, ActivityAttachmentPreview[]>();
+  for (const att of journalAttachmentsRes.data ?? []) {
+    const list = attachmentsByJournal.get(att.entity_id) ?? [];
+    list.push({
+      id: att.id,
+      kind: att.kind,
+      title: att.title,
+      mimeType: att.mime_type,
+      externalUrl: att.external_url,
+    });
+    attachmentsByJournal.set(att.entity_id, list);
+  }
 
   const liveJournalMap = new Map(
     (liveJournalsRes.data ?? []).map((j) => [
@@ -268,6 +308,10 @@ export async function listActivityFeed(
       metadata: mergedMetadata,
       createdAt: row.created_at,
       href: computeEntityHref(row.entity_type, row.entity_id, row.project_id),
+      attachments:
+        row.entity_type === 'work_journal'
+          ? (attachmentsByJournal.get(row.entity_id) ?? [])
+          : [],
       reactions: reactionMap
         ? Array.from(reactionMap.entries()).map(([reaction, info]) => ({
             reaction,

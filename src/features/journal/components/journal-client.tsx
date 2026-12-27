@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { deleteJournalEntryAction } from '@/features/journal/actions';
+import { WorkImageGallery } from '@/features/journal/components/image-gallery';
 import { JournalEntryDialog } from '@/features/journal/components/journal-entry-dialog';
 import type { JournalEntryItem, JournalTaskOption } from '@/features/journal/queries';
 import type { PersonSummary } from '@/features/projects/queries';
@@ -435,22 +436,8 @@ export function JournalClient({
                           ) : null}
 
                           {entry.attachments.length > 0 ? (
-                            <div className="flex flex-wrap gap-1.5 border-t pt-2.5">
-                              {entry.attachments.map((att) => (
-                                <a
-                                  key={att.id}
-                                  href={
-                                    att.kind === 'link' && att.externalUrl
-                                      ? att.externalUrl
-                                      : `/api/files/${att.id}`
-                                  }
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="bg-muted hover:bg-accent rounded-md border px-2 py-1 text-[11px] font-medium"
-                                >
-                                  {att.title}
-                                </a>
-                              ))}
+                            <div className="border-t pt-2.5">
+                              <WorkImageGallery attachments={entry.attachments} />
                             </div>
                           ) : null}
                         </div>

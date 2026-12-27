@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/select';
 import { loadMoreActivityAction, toggleReactionAction } from '@/features/activity/actions';
 import type { ActivityFeedItem, ActivityFeedPage } from '@/features/activity/queries';
+import { WorkImageGallery } from '@/features/journal/components/image-gallery';
 import type { PersonSummary } from '@/features/projects/queries';
 import {
   createCommentAction,
@@ -467,6 +468,11 @@ export function ActivityFeedClient({
                       <blockquote className="bg-genz-stone/50 border-genz-accent/60 text-genz-body-secondary rounded-r-lg border-l-2 px-3 py-2 text-[13px] leading-relaxed">
                         {excerpt}
                       </blockquote>
+                    ) : null}
+
+                    {/* Attached work screenshots / files */}
+                    {item.attachments.length > 0 ? (
+                      <WorkImageGallery attachments={item.attachments} compact={compact} />
                     ) : null}
 
                     {/* Context Metadata Row */}

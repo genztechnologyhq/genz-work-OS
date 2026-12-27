@@ -499,6 +499,8 @@ export async function uploadEntityFileAction(
   revalidatePath('/projects', 'layout');
   revalidatePath('/my-tasks');
   revalidatePath('/journal');
+  revalidatePath('/activity');
+  revalidatePath('/overview');
   revalidatePath('/knowledge', 'layout');
   revalidatePath('/my/notes');
   revalidatePath('/sessions', 'layout');
@@ -528,5 +530,8 @@ export async function deleteAttachmentAction(
 
   revalidatePath('/projects', 'layout');
   revalidatePath('/my-tasks');
+  revalidatePath('/journal');
+  revalidatePath('/activity');
+  revalidatePath('/overview');
   return ok({ deleted: true });
 }
